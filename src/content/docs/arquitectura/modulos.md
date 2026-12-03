@@ -221,7 +221,8 @@ las reglas de negocio de cada módulo, ver [Dominio](/dominio/).
   facturas sin emitir, ventas por concepto, descargas CSV/PDF.
 - **Roles:** `contador`, `admin`.
 - **Depende de:** M0 + datos reales de M5, M6, M7, M9, M10.
-- **Doc de dominio:** [Contador](/dominio/contador/) — RN-CON-01 a 09.
+- **Doc de dominio:** [Contador](/dominio/contador/) — RN-CON-01 a 10
+  (RN-CON-09 derogada por M17: los gastos ya se registran).
 - **Estado:** ✅ **implementado**. El código vive en `api/src/modules/contador`
   desde el 30-ago-2026, con su pantalla en `web/`.
 - **Notas:**
@@ -336,12 +337,16 @@ las reglas de negocio de cada módulo, ver [Dominio](/dominio/).
   nómina, software, servicios, repuestos, mantenimiento, litografía, impuestos,
   equipos, muebles, transporte y comisiones bancarias. Con las cuentas donde esa
   plata vive —caja menor, caja mayor y N cuentas bancarias— y su saldo.
-- **Roles:** `admin` únicamente (ver
-  [Roles y permisos](/dominio/roles-y-permisos/) para el por qué).
-- **Depende de:** M0. Nada más — y es deliberado: no depende de M11 ni del rol
-  `contador`, ni de ninguna norma tributaria.
-- **Doc de dominio:** [Gastos y tesorería](/dominio/gastos/) — RN-GAS-01 a 11.
-- **Estado:** 🚧 **tramo 1 en construcción** (12-nov-2026). El código vive en
+- **Roles:** `admin` opera todo; `pos` registra gastos y arquea **solo la caja
+  menor**, sin tope de monto mientras haya saldo; `contador` ve cuentas, libro
+  y arqueos en solo lectura (RN-GAS-14, y
+  [Roles y permisos](/dominio/roles-y-permisos/)).
+- **Depende de:** M0. Nada más — y es deliberado: no depende de M11 ni de
+  ninguna norma tributaria. El `contador` lo lee, pero el módulo no necesita
+  nada de él.
+- **Doc de dominio:** [Gastos y tesorería](/dominio/gastos/) — RN-GAS-01 a 20.
+- **Estado:** 🚧 **tramos 1 y 2 construidos en ramas, pendientes de merge** y
+  de aplicar las migraciones `0030` a `0034` en producción. El código vive en
   `api/src/modules/gastos`, con su pantalla en `web/`.
 - **Notas:**
   - **Un solo libro.** `movimientos_de_dinero` es la única forma de mover plata.
@@ -369,9 +374,23 @@ las reglas de negocio de cada módulo, ver [Dominio](/dominio/).
     inventario pero no tocaba ninguna caja: el saldo del sistema quedaba por
     encima de la plata real por todo lo comprado. Ahora el pago sale en el mismo
     acto, y si la cuenta no alcanza se cae la compra entera.
-  - **Tramo 2 (pendiente):** traslados entre cajas y arqueo. Los cuatro tipos de
-    movimiento que usan están declarados en el enum desde el primer día, con sus
-    `CHECK` y su índice único, para que el tramo 2 sea puramente aditivo.
+  - **Tramo 2:** lo que faltaba para mover la plata y controlarla.
+    - **Traslados** entre caja menor, caja mayor y bancos: dos patas escritas
+      en la misma transacción, y se anulan enteras, nunca una sola
+      (RN-GAS-12 y 13).
+    - **Arqueo** de caja menor y caja mayor: cuenta la plata y fotografía el
+      libro sin tocarlo; toda diferencia, sobrante o faltante, la aprueba el
+      admin antes de ajustar el libro (RN-GAS-15 a 17, migración `0033`).
+    - **Comprobantes** —PDF o foto, hasta 5 MB, uno por movimiento— guardados
+      en Postgres e inmutables, y la **factura repetida avisa, no bloquea**
+      (RN-GAS-18 a 20, migración `0034`).
+    - **Permisos por rol:** admin todo, `pos` su caja menor, `contador` solo
+      lectura (RN-GAS-14).
+  - Los cuatro tipos de movimiento de traslado y arqueo estaban declarados en el
+    enum desde el primer día, con sus `CHECK` y su índice único: el tramo 2 fue
+    puramente aditivo sobre el libro.
+  - **Fuera de alcance: la conciliación bancaria**, por decisión del negocio —
+    «no necesito que el sistema concilie mis cuentas bancarias».
 
 ---
 
@@ -390,7 +409,7 @@ M9 ◀── M0, M3
 M11 ◀── M0 + datos de M5, M6, M7, M9, M10
 M12 ◀── M0, M2, M3, M4
 M13 ◀── M0 (transversal)
-M17 ◀── M0 (autónomo: no depende de M11 ni del rol contador)
+M17 ◀── M0 (autónomo: no depende de M11; el contador solo lo lee)
 ```
 
 Para el orden exacto de construcción y los criterios de cadencia, ver el

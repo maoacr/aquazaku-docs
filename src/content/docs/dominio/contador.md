@@ -250,7 +250,24 @@ que ninguna otra cosa.
 
 ## RN-CON-09 — Lo que sale de caja NO son todos los gastos
 
-**Estado:** 🔴 Hueco conocido — **no es una limitación del reporte, es del dato**
+**Estado:** ⛔ **Derogada el 12-nov-2026** — reemplazada por
+[RN-CON-10](#rn-con-10--los-gastos-viven-en-el-libro-de-dinero-no-en-el-extracto).
+Desde M17 Aquazaku registra gastos, en
+[Gastos y tesorería](/dominio/gastos/).
+
+:::danger[El texto se conserva, el estado cambia]
+Esta regla **fue verdad** y dejó de serlo porque el sistema cambió, no porque
+estuviera mal escrita. Su texto queda intacto: otras páginas la citan por
+número, y reescribirla en su lugar dejaría esas citas apuntando a lo contrario
+de lo que quien las escribió asumió — en silencio.
+
+Lo que vale hoy está en
+[RN-CON-10](#rn-con-10--los-gastos-viven-en-el-libro-de-dinero-no-en-el-extracto).
+Lo de abajo es el registro de cómo estaba el sistema antes de M17, no una
+instrucción.
+
+Ver [cómo se deroga una regla](/convenciones/como-documentar/#cuando-una-regla-confirmada-deja-de-ser-verdad).
+:::
 
 Aquazaku registra **compras a proveedores**. No registra gastos. Y la propia
 documentación ya nombra dos que existen y no están en ninguna tabla:
@@ -276,6 +293,43 @@ tampoco tiene una columna que se llame así.
 Cerrarlo pide una decisión de negocio, no una tabla: qué se considera gasto, qué
 categorías, y si la nómina entra. Va como pregunta 47.
 
+---
+
+## RN-CON-10 — Los gastos viven en el libro de dinero, no en el extracto
+
+**Estado:** ✅ Confirmada (12-nov-2026). Reemplaza a
+[RN-CON-09](#rn-con-09--lo-que-sale-de-caja-no-son-todos-los-gastos).
+
+Desde M17 Aquazaku **registra gastos**: cada peso que sale y no es una venta ni
+una compra de mercadería queda en el libro de dinero, con su tipo, su cuenta,
+su fecha y quién lo registró ([RN-GAS-01 a RN-GAS-20](/dominio/gastos/)). Los
+gastos que RN-CON-09 encontraba «en ningún lado» ya tienen dónde entrar: el
+agua es `acueducto`, la energía es `energia`, la nómina es `nomina`
+([RN-GAS-06](/dominio/gastos/#rn-gas-06--el-tipo-de-gasto-es-un-hecho-no-una-clasificación-contable)).
+
+El contador los **ve y no los escribe**: cuentas, libro y arqueos, en solo
+lectura
+([RN-GAS-14](/dominio/gastos/#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor)).
+Es la misma regla de este módulo, [RN-CON-01](#rn-con-01--el-contador-lee-y-no-escribe).
+
+### El extracto sigue hablando de compras
+
+El extracto y el resumen mensual **no suman los gastos**, y es a propósito:
+cuentan documentos —lo que se vendió, se cobró, se compró—, mientras el libro
+de dinero cuenta plata. Son dos libros distintos que contestan dos preguntas
+distintas
+([RN-GAS-10](/dominio/gastos/#rn-gas-10--el-dinero-que-entra-por-ventas-se-registra-como-recaudo-y-no-toca-m6)).
+Por eso el extracto conserva la palabra **compras** y ninguna columna se llama
+«gastos».
+
+:::caution[Lo que sigue sin respuesta: si un gasto es costo, gasto o activo]
+El tipo dice **qué se pagó**; si eso es costo, gasto o activo fijo lo decide
+la contadora. El campo existe —`clasificacion`— y **está en `NULL`**
+(RN-GAS-06). El sistema ya no tiene el hueco del dato, pero un reporte de
+«gastos» en sentido contable seguiría inventando esa respuesta. Eso es lo que
+queda abierto en la pregunta 47.
+:::
+
 ## Preguntas abiertas
 
 Estas no las puede contestar el sistema ni quien lo construye. Van al contador:
@@ -289,7 +343,7 @@ Estas no las puede contestar el sistema ni quien lo construye. Van al contador:
 | 44 | ¿Qué tramos de cartera usa? | [RN-CON-05](#rn-con-05--cartera-por-edad) |
 | 45 | **¿Qué le pide hoy a Mao a mano?** | Todo el módulo |
 | 46 | ¿En qué abre los archivos — Excel en español, otro? | El formato del CSV ([RN-CON-08](#rn-con-08--el-contador-elige-las-columnas-menos-una)) |
-| 47 | **¿Qué cuenta como gasto, y entra la nómina?** | [RN-CON-09](#rn-con-09--lo-que-sale-de-caja-no-son-todos-los-gastos) |
+| 47 | **¿Qué cuenta como gasto, y entra la nómina?** — registrar ya se puede: `nomina` es un tipo de gasto en M17. Falta la clasificación contable (`clasificacion` está en `NULL`) | [RN-CON-10](#rn-con-10--los-gastos-viven-en-el-libro-de-dinero-no-en-el-extracto) |
 
 :::tip[La 45 es la que más vale]
 Lo que hoy pide por WhatsApp es exactamente lo que el módulo tiene que resolver.
