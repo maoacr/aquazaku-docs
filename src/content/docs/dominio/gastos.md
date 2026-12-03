@@ -491,19 +491,89 @@ resolvió.
 
 ---
 
+### RN-GAS-18 — Un comprobante por movimiento, y no se cambia
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «PDF o foto, hasta 5 MB, uno».
+
+Cada movimiento del libro puede llevar **un** comprobante: el PDF de la factura
+o la foto del recibo. Se guarda en la base (no en un disco aparte), así el
+respaldo de la base ya lo incluye.
+
+- Formatos: **PDF, JPEG, PNG y WebP**. El tipo se comprueba por el contenido
+  del archivo, no por la extensión: un archivo que dice ser PDF y no lo es se
+  rechaza (`422`), igual que un formato fuera de la lista.
+- Tamaño: **hasta 5 MB**. Más grande se rechaza con `413`.
+- Uno por movimiento: adjuntar un segundo se rechaza (`409`). No se reemplaza
+  ni se borra — es el soporte con el que se registró el gasto.
+- Si el movimiento se anula, el comprobante **se queda**: explica qué fue lo
+  que se anuló.
+
+En la lista de movimientos cada uno dice si tiene comprobante
+(`tieneComprobante`); el archivo se descarga aparte, con su nombre original.
+
+**Quién adjunta y quién ve:** adjunta quien puede registrar el gasto, con el
+mismo alcance ([RN-GAS-14](#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor)):
+el `admin` en cualquier movimiento, el `pos` solo en los de la caja menor. Ven el
+comprobante el `admin`, el `contador` (todos) y el `pos` (los de la caja menor).
+
+**Auditoría:** adjuntar deja su fila en la misma transacción
+([ADR-0007](/decisiones/0007-auditoria-bloqueante/)), bajo `gastos:crear` con
+`operacion: comprobante`: nombre, tipo, tamaño y la huella SHA-256 del archivo
+— nunca el archivo.
+
+---
+
+### RN-GAS-19 — El comprobante es inmutable también en la base
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2).
+
+La base lo garantiza aunque alguien escriba sin pasar por la aplicación: un
+trigger rechaza cualquier cambio a un comprobante, el rol de la aplicación no
+tiene permiso de borrar, y la tabla repite los topes (tipo permitido, hasta 5 MB,
+tamaño igual al contenido) como `CHECK`. Migración `0034`.
+
+---
+
+### RN-GAS-20 — Una factura repetida avisa, no bloquea
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «avisar, no bloquear» —
+«muestra la advertencia pero deja registrar si se confirma».
+
+Al registrar un gasto con número de factura, si ese número ya está en **otro
+gasto sin anular**, el sistema no lo registra todavía: avisa (`409`,
+`FACTURA_REPETIDA`) y muestra con qué gastos coincide (fecha, monto, cuenta y
+tipo). Si de verdad es otro pago de la misma factura —un abono, por ejemplo—,
+se confirma y se registra.
+
+- El número se compara **sin espacios y en mayúsculas**: « fe 12 » y «FE12» son
+  la misma factura. Lo guardado queda como se escribió.
+- Un gasto **anulado** no cuenta: si la factura se cargó mal y se anuló, se
+  puede volver a cargar sin aviso.
+- Un gasto **sin** número de factura nunca avisa.
+- El `pos` solo ve las coincidencias de la caja menor. Si la factura ya está en
+  otra cuenta, igual recibe el aviso, pero sin el detalle de esa cuenta.
+
+**Auditoría:** el aviso deja una fila `denied` con motivo `FACTURA_REPETIDA`. Si
+se confirma, la fila del gasto registra `facturaRepetidaConfirmada: true` y con
+qué gastos coincidía.
+
+---
+
 ## Lo que el tramo 2 todavía no trae
 
 El tramo 1 dejó pendientes los traslados y el arqueo. Los **traslados** ya están
 ([RN-GAS-12](#rn-gas-12--un-traslado-son-dos-patas-que-se-escriben-juntas) y
 [RN-GAS-13](#rn-gas-13--un-traslado-se-anula-entero-nunca-una-pata-sola)), los
 permisos por rol también ([RN-GAS-14](#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor)),
-y el **arqueo de caja** también
+el **arqueo de caja**
 ([RN-GAS-15](#rn-gas-15--un-arqueo-cuenta-la-caja-y-fotografía-el-libro-sin-tocarlo)
-a [RN-GAS-17](#rn-gas-17--el-ajuste-de-un-arqueo-no-se-anula-suelto)).
+a [RN-GAS-17](#rn-gas-17--el-ajuste-de-un-arqueo-no-se-anula-suelto)) y los
+**comprobantes y el aviso de factura repetida**
+([RN-GAS-18](#rn-gas-18--un-comprobante-por-movimiento-y-no-se-cambia)
+a [RN-GAS-20](#rn-gas-20--una-factura-repetida-avisa-no-bloquea)) también.
 
 | Qué | Por qué espera |
 | --- | --- |
-| **Comprobantes y factura repetida** | Adjuntar el soporte del gasto y frenar una factura cargada dos veces |
 | **Clasificación contable** | `clasificacion` existe y está en `NULL` — RN-GAS-06 |
 | **Conciliación bancaria** | Fuera de alcance por decisión del negocio: «no necesito que el sistema concilie mis cuentas bancarias» |
 
