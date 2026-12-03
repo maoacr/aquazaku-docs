@@ -302,18 +302,126 @@ rehace.
 
 ---
 
-## Lo que el tramo 1 todavía no trae
+### RN-GAS-12 — Un traslado son dos patas que se escriben juntas
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «mover plata
+mayor↔menor↔banco; las dos patas a la vez, auditadas».
+
+Mover plata de una cuenta a otra escribe **dos filas en la misma transacción**:
+un `traslado_salida` en el origen y un `traslado_entrada` en el destino, con el
+mismo `traslado_id` y cada una apuntando a la otra cuenta en
+`cuenta_contraparte_id`. Las dos tienen el mismo monto y la misma fecha
+(`ocurrido_el`, [RN-GAS-08](#rn-gas-08--la-fecha-del-movimiento-es-cuándo-ocurrió-no-cuándo-se-registró)).
+
+Se rechaza:
+
+| Caso | Por qué |
+| --- | --- |
+| Origen y destino son la misma cuenta | No mueve plata: son dos filas que se anulan entre sí |
+| Alguna de las dos cuentas está inactiva | Una cuenta inactiva no paga ni recibe — [RN-GAS-09](#rn-gas-09--una-cuenta-con-saldo-no-se-desactiva) |
+| El origen no tiene saldo para el monto | [RN-GAS-03](#rn-gas-03--ninguna-cuenta-queda-en-negativo-por-ninguna-vía): no se pasa a otra cuenta plata que no está |
+
+**Por qué no es un egreso y un ingreso:** el negocio no tiene ni un peso más ni
+uno menos después de bajar plata de la caja mayor a la menor. Como egreso, el
+traslado aparecería en «en qué se gastó»; como ingreso, inflaría lo que entró.
+Los dos tipos de traslado suman cero por construcción
+([RN-GAS-02](#rn-gas-02--el-signo-lo-pone-el-tipo-del-movimiento-no-una-columna)).
+
+**Por qué en una sola transacción:** una pata sin la otra haría aparecer o
+desaparecer plata sin un hecho que lo explique. Los `CHECK` de la migración
+`0030` impiden además una pata sin `traslado_id` o sin contraparte, y un índice
+único impide dos patas del mismo traslado en la misma cuenta.
+
+**Auditoría:** **una** fila por traslado —no una por pata—, dentro de la misma
+transacción ([ADR-0007](/decisiones/0007-auditoria-bloqueante/)), con las dos
+cuentas, el monto, la fecha y **los dos saldos resultantes**.
+
+---
+
+### RN-GAS-13 — Un traslado se anula entero, nunca una pata sola
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2).
+
+Anular un traslado anula **las dos patas a la vez**, con un mismo motivo y en una
+sola transacción, y deja una sola fila en la bitácora. Intentar anular una pata
+suelta por la anulación de movimientos se rechaza (`409`) con un mensaje que
+indica anular el traslado completo.
+
+Se rechaza también:
+
+- Si el traslado **ya está anulado** — [RN-GAS-05](#rn-gas-05--un-movimiento-no-se-edita-se-anula-con-motivo):
+  se anula una sola vez.
+- Si el **destino ya no tiene el saldo** para devolver. Si a la caja menor le
+  entraron $300.000 y ya se gastaron $200.000, anular el traslado la dejaría en
+  −$200.000. Es [RN-GAS-03](#rn-gas-03--ninguna-cuenta-queda-en-negativo-por-ninguna-vía)
+  aplicada al revés, igual que al anular un ingreso ya gastado: primero se
+  corrige lo que se hizo con la plata.
+
+**Por qué:** lo único que hace correcto a un traslado es que sus dos patas sumen
+cero. Anular una sola rompería justamente eso.
+
+---
+
+### RN-GAS-14 — Quién opera la plata: admin todo, contador mira, pos su caja menor
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «los tres son verdad».
+
+| Rol | Qué puede en tesorería |
+| --- | --- |
+| `admin` | Todo: gastos, ingresos, saldos iniciales, traslados, anulaciones, cuentas, arqueos |
+| `contador` | **Solo lectura**: ve todas las cuentas, el libro y los arqueos; no registra nada |
+| `pos` | **Solo la caja menor**: ve su saldo y su libro y registra gastos y arqueos de esa caja, **sin tope** de monto mientras haya saldo |
+| `seller` | Nada |
+
+El detalle celda por celda vive en la
+[matriz de permisos](/dominio/roles-y-permisos/): `gastos:crear` es solo el
+egreso, `gastos:registrar` (ingreso y saldo inicial) y `gastos:trasladar` son
+solo del `admin`.
+
+Que el `pos` opere **solo la caja menor** lo aplica el servicio, no la matriz:
+los listados (cuentas, libro, gastos por tipo) le devuelven solo esa caja, y
+pedir otra cuenta —leerla o gastar de ella— es un `403` con el mismo formato que
+un permiso que falta, auditado como `denied`.
+
+**Por qué el `pos` no registra ingresos:** plata que **entra** es plata que
+alguien declara que existe. Un gasto deja el cajón más vacío y se ve al contar;
+un ingreso inventado tapa un faltante. Lo firma quien responde por toda la plata.
+
+:::caution[Supuesto sin confirmar]
+Un usuario con `pos` y **sin** `admin` queda restringido a la caja menor aunque
+también tenga `contador`. Por la regla de multi-rol como unión
+([RN-ACC-01](/dominio/roles-y-permisos/#rn-acc-01--un-usuario-puede-tener-varios-roles-a-la-vez)),
+`pos` + `contador` vería todas las cuentas en lectura. Se eligió la lectura más
+cerrada; falta confirmarlo con Mao.
+:::
+
+:::caution[Supuesto sin confirmar]
+El `pos` también puede registrar una **compra** ([RN-GAS-11](#rn-gas-11--la-compra-a-proveedor-descuenta-de-una-cuenta)),
+y hoy esa compra puede pagarse desde cualquier cuenta. Si «solo la caja menor»
+vale también para el pago de compras, falta aplicarlo en Proveedores.
+:::
+
+---
+
+## Lo que el tramo 2 todavía no trae
+
+El tramo 1 dejó pendientes los traslados y el arqueo. Los **traslados** ya están
+([RN-GAS-12](#rn-gas-12--un-traslado-son-dos-patas-que-se-escriben-juntas) y
+[RN-GAS-13](#rn-gas-13--un-traslado-se-anula-entero-nunca-una-pata-sola)), y los
+permisos por rol también ([RN-GAS-14](#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor)).
 
 | Qué | Por qué espera |
 | --- | --- |
-| **Traslados entre cajas** | El libro ya tiene los dos tipos y los invariantes en la base; falta el servicio y la pantalla |
-| **Arqueo de caja** | Contar la plata física y registrar la diferencia contra el libro |
+| **Arqueo de caja** | Contar la plata física, registrar la diferencia y, si falta plata, esperar la aprobación del `admin` antes de ajustar el libro. Los permisos `arqueos:*` ya están en la matriz; el registro viene en una entrega aparte |
+| **Comprobantes y factura repetida** | Adjuntar el soporte del gasto y frenar una factura cargada dos veces |
 | **Clasificación contable** | `clasificacion` existe y está en `NULL` — RN-GAS-06 |
+| **Conciliación bancaria** | Fuera de alcance por decisión del negocio: «no necesito que el sistema concilie mis cuentas bancarias» |
 
 Los cuatro tipos de movimiento que usan traslado y arqueo (`traslado_salida`,
 `traslado_entrada`, `sobrante_de_arqueo`, `faltante_de_arqueo`) están declarados
 en el enum **desde el primer día**, con sus `CHECK` y su índice único. No es
 especulación: `efecto` es una columna generada cuya expresión enumera los tipos
 negativos, y agregarle un valor después obliga a reconstruir la columna sobre una
-tabla con historia. Cuatro renglones hoy dejan el tramo 2 puramente aditivo — el
-mismo argumento por el que `medio_de_pago` nació con `credito`.
+tabla con historia. Cuatro renglones en el tramo 1 dejaron los traslados
+puramente aditivos — no hizo falta ninguna migración — y el mismo argumento vale
+para el arqueo, igual que `medio_de_pago` nació con `credito`.

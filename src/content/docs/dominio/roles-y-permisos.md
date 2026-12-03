@@ -348,31 +348,57 @@ proveedor está `activo`. Es una validación de la capa de servicio
 
 | Permiso | `admin` | `seller` | `pos` | `contador` |
 | --- | :-: | :-: | :-: | :-: |
-| `gastos:ver` | ✅ `todo` | ❌ | ❌ | ❌ |
-| `gastos:crear` | ✅ `todo` | ❌ | ❌ | ❌ |
+| `gastos:ver` | ✅ `todo` | ❌ | 🟡 solo caja menor | 🟡 `todo` |
+| `gastos:crear` | ✅ `todo` | ❌ | 🟡 solo caja menor | ❌ |
+| `gastos:registrar` | ✅ `todo` | ❌ | ❌ | ❌ |
 | `gastos:anular` | ✅ `todo` | ❌ | ❌ | ❌ |
-| `cuentas:ver` | ✅ `todo` | ❌ | ❌ | ❌ |
+| `gastos:trasladar` | ✅ `todo` | ❌ | ❌ | ❌ |
+| `cuentas:ver` | ✅ `todo` | ❌ | 🟡 solo caja menor | 🟡 `todo` |
 | `cuentas:crear` | ✅ `todo` | ❌ | ❌ | ❌ |
 | `cuentas:editar` | ✅ `todo` | ❌ | ❌ | ❌ |
 | `cuentas:desactivar` | ✅ `todo` | ❌ | ❌ | ❌ |
+| `arqueos:ver` | ✅ `todo` | ❌ | 🟡 solo caja menor | 🟡 `todo` |
+| `arqueos:crear` | ✅ `todo` | ❌ | 🟡 solo caja menor | ❌ |
+| `arqueos:aprobar` | ✅ `todo` | ❌ | ❌ | ❌ |
 
-:::caution[Solo `admin`, y es una decisión — no un olvido]
-Un movimiento de dinero **no tiene contraparte física que lo delate**. Un insumo
-mal cargado se descubre en el conteo del estante; un gasto mal cargado solo se
-descubre conciliando.
+Qué es cada acción:
 
-Mientras el único control sea [la bitácora](/decisiones/0004-audit-log-inmutable/),
-quien puede mover plata es quien ya responde por ella. El `contador` tampoco lo
-ve todavía: su panel es M11 y se alimenta de documentos, no del libro de caja
-([RN-GAS-10](/dominio/gastos/)). Darle lectura es una celda de esta tabla el día
-que se decida.
+- `gastos:crear` — **solo el egreso** (el gasto).
+- `gastos:registrar` — el **ingreso** y el **saldo inicial**: plata que entra.
+- `gastos:trasladar` — mover plata entre cuentas **y anular ese traslado**
+  ([RN-GAS-12](/dominio/gastos/)).
+- `arqueos:aprobar` — el visto bueno del `admin` a un faltante de arqueo antes de
+  que ajuste el libro.
+
+:::note[«Los tres son verdad» — el tramo 2 partió el permiso]
+El tramo 1 dejó todo M17 solo en `admin`. El negocio lo corrigió con tres
+afirmaciones que valen a la vez: el `admin` opera todo, el **`contador` ve
+cuentas, libro y arqueos sin registrar nada**, y el **`pos` registra en la caja
+menor** — gastos chicos y el arqueo de su caja, el resto es del `admin`.
+
+Por eso `gastos:crear`, que antes cubría el libro entero, quedó solo para el
+egreso: plata que **entra** —un ingreso, un saldo inicial— es plata que alguien
+declara que existe, y eso lo firma quien responde por toda la plata. El `pos`
+puede gastar de su caja **sin tope**, mientras haya saldo
+([RN-GAS-03](/dominio/gastos/)).
 :::
 
-:::note[`gastos:crear` cubre el libro entero]
-Egreso, ingreso y saldo inicial comparten el permiso porque comparten quién los
-registra. Lo que los distingue en la bitácora es `operacion` en el payload —
-igual que `compras:crear` separa la compra de su pago. El día que un ingreso
-necesite otro permiso, ahí se parte el recurso.
+:::caution[«Solo caja menor» es una restricción de servicio, no un alcance]
+En la matriz ejecutable el `pos` tiene esos permisos con alcance `todo`: no hay
+un alcance «por cuenta», y crearlo para un solo rol obligaría a la capa de datos
+a traducirlo en todas las tablas. Igual que `con motivo`, lo aplica el servicio
+de gastos ([RN-GAS-14](/dominio/gastos/)): el `pos` solo ve la caja menor en los
+listados, y pedir otra cuenta es un 403 auditado como `denied`, idéntico al de un
+permiso que falta.
+:::
+
+:::caution[Supuesto sin confirmar]
+**Un usuario con `pos` y sin `admin` queda restringido a la caja menor aunque
+además tenga `contador`.** Choca con la regla de que multi-rol es unión
+([RN-ACC-01](#rn-acc-01--un-usuario-puede-tener-varios-roles-a-la-vez)): por la
+unión, `pos` + `contador` vería todas las cuentas en lectura. Se eligió la
+lectura literal del diseño (D1) por ser la más cerrada; hay que confirmarlo con
+Mao.
 :::
 
 ### Rutas
