@@ -96,6 +96,13 @@ export default defineConfig({
 					],
 				},
 				{
+					// Guías para quien USA el sistema, no para quien lo programa.
+					// Separadas de `dominio/` a propósito: ahí están las reglas y el
+					// porqué; acá, los pasos.
+					label: 'Usar el sistema',
+					items: [{ autogenerate: { directory: 'usar' } }],
+				},
+				{
 					label: 'Arquitectura',
 					items: [{ autogenerate: { directory: 'arquitectura' } }],
 				},

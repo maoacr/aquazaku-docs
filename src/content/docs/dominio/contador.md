@@ -307,7 +307,7 @@ gastos que RN-CON-09 encontraba «en ningún lado» ya tienen dónde entrar: el
 agua es `acueducto`, la energía es `energia`, la nómina es `nomina`
 ([RN-GAS-06](/dominio/gastos/#rn-gas-06--el-tipo-de-gasto-es-un-hecho-no-una-clasificación-contable)).
 
-El contador los **ve y no los escribe**: cuentas, libro y arqueos, en solo
+El contador los **ve y no los escribe**: cuentas, libro y conteos de caja, en solo
 lectura
 ([RN-GAS-14](/dominio/gastos/#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor)).
 Es la misma regla de este módulo, [RN-CON-01](#rn-con-01--el-contador-lee-y-no-escribe).

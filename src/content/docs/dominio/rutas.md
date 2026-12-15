@@ -109,7 +109,7 @@ Cerrada la rendición, la ruta es inmutable. Una corrección se hace con un ajus
 posterior, con su propio motivo y responsable.
 
 **Por qué:** mismo principio que [RN-VEN-02](/dominio/ventas/). Si el cierre de
-ayer puede cambiar hoy, ningún arqueo es confiable.
+ayer puede cambiar hoy, ningún conteo de caja es confiable.
 
 ---
 

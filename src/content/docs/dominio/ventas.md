@@ -41,7 +41,7 @@ Una vez confirmada, una venta es inmutable. Si está mal, se **anula** y se
 registra una nueva. No existe "editar venta".
 
 **Por qué:** una venta editable destruye la auditoría. Si el monto de ayer puede
-cambiar hoy, ningún reporte, arqueo ni rendición es confiable. Esta es la regla
+cambiar hoy, ningún reporte, conteo de caja ni rendición es confiable. Esta es la regla
 que más se pide romper por comodidad y la que más caro sale romper.
 
 :::danger[No negociable]
