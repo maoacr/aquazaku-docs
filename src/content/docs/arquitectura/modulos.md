@@ -339,7 +339,7 @@ las reglas de negocio de cada módulo, ver [Dominio](/dominio/).
   plata vive —caja menor, caja mayor y N cuentas bancarias— y su saldo.
 - **Roles:** `admin` opera todo; `pos` registra gastos y arquea **solo la caja
   menor**, sin tope de monto mientras haya saldo; `contador` ve cuentas, libro
-  y arqueos en solo lectura (RN-GAS-14, y
+  y conteos de caja en solo lectura (RN-GAS-14, y
   [Roles y permisos](/dominio/roles-y-permisos/)).
 - **Depende de:** M0. Nada más — y es deliberado: no depende de M11 ni de
   ninguna norma tributaria. El `contador` lo lee, pero el módulo no necesita
@@ -378,7 +378,7 @@ las reglas de negocio de cada módulo, ver [Dominio](/dominio/).
     - **Traslados** entre caja menor, caja mayor y bancos: dos patas escritas
       en la misma transacción, y se anulan enteras, nunca una sola
       (RN-GAS-12 y 13).
-    - **Arqueo** de caja menor y caja mayor: cuenta la plata y fotografía el
+    - **Conteo de caja** de caja menor y caja mayor: cuenta la plata y fotografía el
       libro sin tocarlo; toda diferencia, sobrante o faltante, la aprueba el
       admin antes de ajustar el libro (RN-GAS-15 a 17, migración `0033`).
     - **Comprobantes** —PDF o foto, hasta 5 MB, uno por movimiento— guardados
@@ -386,7 +386,7 @@ las reglas de negocio de cada módulo, ver [Dominio](/dominio/).
       (RN-GAS-18 a 20, migración `0034`).
     - **Permisos por rol:** admin todo, `pos` su caja menor, `contador` solo
       lectura (RN-GAS-14).
-  - Los cuatro tipos de movimiento de traslado y arqueo estaban declarados en el
+  - Los cuatro tipos de movimiento de traslado y conteo de caja estaban declarados en el
     enum desde el primer día, con sus `CHECK` y su índice único: el tramo 2 fue
     puramente aditivo sobre el libro.
   - **Fuera de alcance: la conciliación bancaria**, por decisión del negocio —

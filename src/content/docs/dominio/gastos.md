@@ -8,6 +8,10 @@ sidebar:
 El lado del dinero que no es una venta ni una compra de mercadería: los recibos,
 la nómina, el arriendo, los repuestos. Y las cuentas donde esa plata vive.
 
+Acá están las **reglas** y por qué son así. Si lo que busca es cómo se usa la
+pantalla, [Usar → Gastos y tesorería](/usar/gastos/); si busca endpoints y
+códigos de error, [Backend → Gastos y tesorería](/backend/gastos-y-tesoreria/).
+
 :::tip[La idea de la que sale todo lo demás]
 **Todo peso que entra o sale pasa por un solo libro.**
 
@@ -61,14 +65,14 @@ sumar el libro ya con el primero adentro.
 **Estado:** ✅ Confirmada (12-nov-2026).
 
 `monto` va siempre positivo. `efecto` es una **columna generada** que le pone el
-signo según el tipo: `egreso`, `traslado_salida` y `faltante_de_arqueo` restan;
+signo según el tipo: `egreso`, `traslado_salida` y `faltante_de_conteo` restan;
 el resto suma.
 
 **Por qué:** es el mecanismo de [ADR-0006](/decisiones/0006-invariantes-en-la-base/)
 para que un derivado no pueda desincronizarse. No hay forma de escribir una fila
 donde el tipo diga «entra» y el número reste.
 
-**Corolario:** por eso un faltante de arqueo es un *tipo distinto* de un
+**Corolario:** por eso un faltante de conteo de caja es un *tipo distinto* de un
 sobrante, en vez de un `ajuste` con monto negativo. Cada tipo tiene un signo y
 no puede tener otro.
 
@@ -283,7 +287,7 @@ documento del efecto deja que alguien registre uno y se olvide del otro.
 
 :::caution[Si la cuenta no tiene saldo, la compra entera se cae]
 Mercadería incluida. Registrar lo que entró sin poder pagarlo deja un inventario
-que el dinero no explica — y el faltante aparecería después, en un arqueo, sin
+que el dinero no explica — y el faltante aparecería después, en un conteo de caja, sin
 nada que lo ate a esa compra.
 :::
 
@@ -368,9 +372,9 @@ cero. Anular una sola rompería justamente eso.
 
 | Rol | Qué puede en tesorería |
 | --- | --- |
-| `admin` | Todo: gastos, ingresos, saldos iniciales, traslados, anulaciones, cuentas, arqueos |
-| `contador` | **Solo lectura**: ve todas las cuentas, el libro y los arqueos; no registra nada |
-| `pos` | **Solo la caja menor**: ve su saldo y su libro y registra gastos y arqueos de esa caja, **sin tope** de monto mientras haya saldo |
+| `admin` | Todo: gastos, ingresos, saldos iniciales, traslados, anulaciones, cuentas, conteos de caja |
+| `contador` | **Solo lectura**: ve todas las cuentas, el libro y los conteos de caja; no registra nada |
+| `pos` | **Solo la caja menor**: ve su saldo y su libro y registra gastos y conteos de caja de esa caja, **sin tope** de monto mientras haya saldo |
 | `seller` | Nada |
 
 El detalle celda por celda vive en la
@@ -403,13 +407,13 @@ vale también para el pago de compras, falta aplicarlo en Proveedores.
 
 ---
 
-### RN-GAS-15 — Un arqueo cuenta la caja y fotografía el libro, sin tocarlo
+### RN-GAS-15 — Un conteo de caja cuenta la caja y fotografía el libro, sin tocarlo
 
 **Estado:** ✅ Confirmada por Aquazaku (tramo 2): «contar la caja física,
 registrar diferencia y ajustar el libro»; «el admin arquea las dos; el POS solo
 la menor».
 
-Un arqueo registra **quién contó, cuándo (`ocurrido_el`), cuánto contó y el
+Un conteo de caja registra **quién contó, cuándo (`ocurrido_el`), cuánto contó y el
 saldo del libro en ese momento**. La diferencia es `contado − libro`: positiva es
 un sobrante, negativa un faltante.
 
@@ -424,18 +428,18 @@ Se rechaza:
 | --- | --- |
 | La cuenta es bancaria (`422`) | La plata de un banco no se cuenta en un cajón: se coteja contra el extracto. Se arquean la caja menor y la caja mayor |
 | Hay diferencia y no hay motivo de al menos 10 caracteres (`422`) | Es lo que el `admin` va a leer para aprobarla |
-| La caja ya tiene un arqueo `pendiente` (`409`) | Mientras no se resuelva, el libro no dice lo que hay en la caja y otro conteo daría la misma diferencia |
+| La caja ya tiene un conteo de caja `pendiente` (`409`) | Mientras no se resuelva, el libro no dice lo que hay en la caja y otro conteo daría la misma diferencia |
 | La fecha es futura (`422`) | [RN-GAS-08](#rn-gas-08--la-fecha-del-movimiento-es-cuándo-ocurrió-no-cuándo-se-registró) |
 | El `pos` arquea una caja que no es la menor (`403`, auditado) | [RN-GAS-14](#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor) |
 
 **Por qué una foto del libro y no una referencia:** el libro sigue moviéndose
 después del conteo, y la diferencia de ese día tiene que seguir explicándose
 meses después. El saldo que se guarda es el del libro **al registrar** el
-arqueo.
+conteo de caja.
 
-**En la base:** a lo sumo un arqueo `pendiente` por caja (índice único parcial),
+**En la base:** a lo sumo un conteo de caja `pendiente` por caja (índice único parcial),
 la diferencia es exactamente la resta (`CHECK`), lo contado y la foto no se
-editan (trigger) y el rol de la aplicación no puede borrar arqueos.
+editan (trigger) y el rol de la aplicación no puede borrar conteos de caja.
 
 ---
 
@@ -444,12 +448,12 @@ editan (trigger) y el rol de la aplicación no puede borrar arqueos.
 **Estado:** ✅ Confirmada por Aquazaku (tramo 2): «cualquier diferencia, sobrante
 o faltante, la aprueba el admin».
 
-Un arqueo `pendiente` se resuelve **una sola vez**, y solo lo resuelve el
-`admin` (`arqueos:aprobar`):
+Un conteo de caja `pendiente` se resuelve **una sola vez**, y solo lo resuelve el
+`admin` (`conteos_de_caja:aprobar`):
 
-- **Aprobar** escribe en el libro un `sobrante_de_arqueo` o un
-  `faltante_de_arqueo` por el valor absoluto de la diferencia, **con la fecha del
-  conteo**, en la misma transacción que pasa el arqueo a `aprobado`. El arqueo
+- **Aprobar** escribe en el libro un `sobrante_de_conteo` o un
+  `faltante_de_conteo` por el valor absoluto de la diferencia, **con la fecha del
+  conteo**, en la misma transacción que pasa el conteo de caja a `aprobado`. El conteo de caja
   queda apuntando a ese movimiento. La nota es opcional.
 - **Rechazar** lo pasa a `rechazado` **sin tocar el libro**. La nota es
   obligatoria (al menos 10 caracteres): una diferencia que no se ajusta tiene que
@@ -457,11 +461,11 @@ Un arqueo `pendiente` se resuelve **una sola vez**, y solo lo resuelve el
 
 Se rechaza:
 
-- Resolver un arqueo ya `aprobado`, `rechazado` o `cuadrado` (`409`).
+- Resolver un conteo de caja ya `aprobado`, `rechazado` o `cuadrado` (`409`).
 - Aprobar un faltante que dejaría la caja en negativo (`422`,
   [RN-GAS-03](#rn-gas-03--ninguna-cuenta-queda-en-negativo-por-ninguna-vía)). Si
   entre el conteo y la aprobación salió plata, el libro ya la descontó: el
-  arqueo sigue `pendiente`, y lo que corresponde es rechazarlo y volver a contar.
+  conteo de caja sigue `pendiente`, y lo que corresponde es rechazarlo y volver a contar.
 
 **Por qué el `pos` no ajusta su propia caja:** si quien maneja la caja pudiera
 ajustar el libro a lo que contó, la caja cuadraría siempre y nadie respondería
@@ -469,24 +473,24 @@ por la diferencia. El `pos` registra; el `admin` firma.
 
 **Auditoría:** registrar, aprobar y rechazar dejan su fila dentro de la misma
 transacción ([ADR-0007](/decisiones/0007-auditoria-bloqueante/)). Aprobar y
-rechazar comparten `arqueos:aprobar` y los separa `operacion`; la aprobación
+rechazar comparten `conteos_de_caja:aprobar` y los separa `operacion`; la aprobación
 lleva el ajuste escrito y el saldo resultante.
 
 ---
 
-### RN-GAS-17 — El ajuste de un arqueo no se anula suelto
+### RN-GAS-17 — El ajuste de un conteo de caja no se anula suelto
 
 **Estado:** ✅ Confirmada por Aquazaku (tramo 2).
 
-Anular un `sobrante_de_arqueo` o un `faltante_de_arqueo` por la anulación de
-movimientos se rechaza (`409`), con un mensaje que nombra el arqueo. Es el mismo
+Anular un `sobrante_de_conteo` o un `faltante_de_conteo` por la anulación de
+movimientos se rechaza (`409`), con un mensaje que nombra el conteo de caja. Es el mismo
 criterio que una pata de traslado
 ([RN-GAS-13](#rn-gas-13--un-traslado-se-anula-entero-nunca-una-pata-sola)): el
-arqueo aprobado dice que el libro coincide con lo contado, y anular el ajuste lo
-contradiría. Si la caja volvió a descuadrar, se registra un arqueo nuevo.
+conteo de caja aprobado dice que el libro coincide con lo contado, y anular el ajuste lo
+contradiría. Si la caja volvió a descuadrar, se registra un conteo de caja nuevo.
 
-**Quién ve los arqueos:** el `admin` y el `contador`, los de todas las cajas; el
-`pos`, solo los de la caja menor. Cada arqueo dice quién contó y quién lo
+**Quién ve los conteos_de_caja:** el `admin` y el `contador`, los de todas las cajas; el
+`pos`, solo los de la caja menor. Cada conteo de caja dice quién contó y quién lo
 resolvió.
 
 ---
@@ -561,13 +565,13 @@ qué gastos coincidía.
 
 ## Lo que el tramo 2 todavía no trae
 
-El tramo 1 dejó pendientes los traslados y el arqueo. Los **traslados** ya están
+El tramo 1 dejó pendientes los traslados y el conteo de caja. Los **traslados** ya están
 ([RN-GAS-12](#rn-gas-12--un-traslado-son-dos-patas-que-se-escriben-juntas) y
 [RN-GAS-13](#rn-gas-13--un-traslado-se-anula-entero-nunca-una-pata-sola)), los
 permisos por rol también ([RN-GAS-14](#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor)),
-el **arqueo de caja**
-([RN-GAS-15](#rn-gas-15--un-arqueo-cuenta-la-caja-y-fotografía-el-libro-sin-tocarlo)
-a [RN-GAS-17](#rn-gas-17--el-ajuste-de-un-arqueo-no-se-anula-suelto)) y los
+el **conteo de caja**
+([RN-GAS-15](#rn-gas-15--un-conteo de caja-cuenta-la-caja-y-fotografía-el-libro-sin-tocarlo)
+a [RN-GAS-17](#rn-gas-17--el-ajuste-de-un-conteo de caja-no-se-anula-suelto)) y los
 **comprobantes y el aviso de factura repetida**
 ([RN-GAS-18](#rn-gas-18--un-comprobante-por-movimiento-y-no-se-cambia)
 a [RN-GAS-20](#rn-gas-20--una-factura-repetida-avisa-no-bloquea)) también.
@@ -577,12 +581,12 @@ a [RN-GAS-20](#rn-gas-20--una-factura-repetida-avisa-no-bloquea)) también.
 | **Clasificación contable** | `clasificacion` existe y está en `NULL` — RN-GAS-06 |
 | **Conciliación bancaria** | Fuera de alcance por decisión del negocio: «no necesito que el sistema concilie mis cuentas bancarias» |
 
-Los cuatro tipos de movimiento que usan traslado y arqueo (`traslado_salida`,
-`traslado_entrada`, `sobrante_de_arqueo`, `faltante_de_arqueo`) están declarados
+Los cuatro tipos de movimiento que usan traslado y conteo de caja (`traslado_salida`,
+`traslado_entrada`, `sobrante_de_conteo`, `faltante_de_conteo`) están declarados
 en el enum **desde el primer día**, con sus `CHECK` y su índice único. No es
 especulación: `efecto` es una columna generada cuya expresión enumera los tipos
 negativos, y agregarle un valor después obliga a reconstruir la columna sobre una
 tabla con historia. Cuatro renglones en el tramo 1 dejaron los traslados y los
-ajustes de arqueo puramente aditivos — el arqueo solo agregó su propia tabla
+ajustes de conteo de caja puramente aditivos — el conteo de caja solo agregó su propia tabla
 (migración `0033`), sin tocar el libro —, igual que `medio_de_pago` nació con
 `credito`.

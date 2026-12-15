@@ -310,7 +310,7 @@ Cuando el sync choca, **la venta ya ocurrió**. El producto salió, la plata se
 cobró.
 
 Si el rechazo del cliente arrastra la venta, el sistema borra una operación real
-— y nadie se entera hasta que el arqueo no cuadra.
+— y nadie se entera hasta que el conteo de caja no cuadra.
 
 El registro del cliente puede descartarse. **La venta, nunca.**
 :::
@@ -665,7 +665,7 @@ snapshot — ver [RN-VEN-12](/dominio/ventas/) sobre precios segmentados.
 
 **Por qué importa**:
 - Sin el atributo, la segmentación de precios no es posible.
-- Congelar el tipo al momento de la venta protege reportes y arqueos históricos
+- Congelar el tipo al momento de la venta protege reportes y conteos de caja históricos
   ante cambios retroactivos.
 
 **Precios mínimos absolutos**: cada SKU tiene además un `precio_minimo` que es

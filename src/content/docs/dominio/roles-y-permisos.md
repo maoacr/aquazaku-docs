@@ -357,9 +357,9 @@ proveedor está `activo`. Es una validación de la capa de servicio
 | `cuentas:crear` | ✅ `todo` | ❌ | ❌ | ❌ |
 | `cuentas:editar` | ✅ `todo` | ❌ | ❌ | ❌ |
 | `cuentas:desactivar` | ✅ `todo` | ❌ | ❌ | ❌ |
-| `arqueos:ver` | ✅ `todo` | ❌ | 🟡 solo caja menor | 🟡 `todo` |
-| `arqueos:crear` | ✅ `todo` | ❌ | 🟡 solo caja menor | ❌ |
-| `arqueos:aprobar` | ✅ `todo` | ❌ | ❌ | ❌ |
+| `conteos_de_caja:ver` | ✅ `todo` | ❌ | 🟡 solo caja menor | 🟡 `todo` |
+| `conteos_de_caja:crear` | ✅ `todo` | ❌ | 🟡 solo caja menor | ❌ |
+| `conteos_de_caja:aprobar` | ✅ `todo` | ❌ | ❌ | ❌ |
 
 Qué es cada acción:
 
@@ -367,14 +367,14 @@ Qué es cada acción:
 - `gastos:registrar` — el **ingreso** y el **saldo inicial**: plata que entra.
 - `gastos:trasladar` — mover plata entre cuentas **y anular ese traslado**
   ([RN-GAS-12](/dominio/gastos/)).
-- `arqueos:aprobar` — el visto bueno del `admin` a un faltante de arqueo antes de
+- `conteos_de_caja:aprobar` — el visto bueno del `admin` a un faltante de conteo de caja antes de
   que ajuste el libro.
 
 :::note[«Los tres son verdad» — el tramo 2 partió el permiso]
 El tramo 1 dejó todo M17 solo en `admin`. El negocio lo corrigió con tres
 afirmaciones que valen a la vez: el `admin` opera todo, el **`contador` ve
-cuentas, libro y arqueos sin registrar nada**, y el **`pos` registra en la caja
-menor** — gastos chicos y el arqueo de su caja, el resto es del `admin`.
+cuentas, libro y conteos de caja sin registrar nada**, y el **`pos` registra en la caja
+menor** — gastos chicos y el conteo de caja de su caja, el resto es del `admin`.
 
 Por eso `gastos:crear`, que antes cubría el libro entero, quedó solo para el
 egreso: plata que **entra** —un ingreso, un saldo inicial— es plata que alguien
