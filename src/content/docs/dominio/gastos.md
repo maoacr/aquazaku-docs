@@ -302,18 +302,287 @@ rehace.
 
 ---
 
-## Lo que el tramo 1 todavía no trae
+### RN-GAS-12 — Un traslado son dos patas que se escriben juntas
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «mover plata
+mayor↔menor↔banco; las dos patas a la vez, auditadas».
+
+Mover plata de una cuenta a otra escribe **dos filas en la misma transacción**:
+un `traslado_salida` en el origen y un `traslado_entrada` en el destino, con el
+mismo `traslado_id` y cada una apuntando a la otra cuenta en
+`cuenta_contraparte_id`. Las dos tienen el mismo monto y la misma fecha
+(`ocurrido_el`, [RN-GAS-08](#rn-gas-08--la-fecha-del-movimiento-es-cuándo-ocurrió-no-cuándo-se-registró)).
+
+Se rechaza:
+
+| Caso | Por qué |
+| --- | --- |
+| Origen y destino son la misma cuenta | No mueve plata: son dos filas que se anulan entre sí |
+| Alguna de las dos cuentas está inactiva | Una cuenta inactiva no paga ni recibe — [RN-GAS-09](#rn-gas-09--una-cuenta-con-saldo-no-se-desactiva) |
+| El origen no tiene saldo para el monto | [RN-GAS-03](#rn-gas-03--ninguna-cuenta-queda-en-negativo-por-ninguna-vía): no se pasa a otra cuenta plata que no está |
+
+**Por qué no es un egreso y un ingreso:** el negocio no tiene ni un peso más ni
+uno menos después de bajar plata de la caja mayor a la menor. Como egreso, el
+traslado aparecería en «en qué se gastó»; como ingreso, inflaría lo que entró.
+Los dos tipos de traslado suman cero por construcción
+([RN-GAS-02](#rn-gas-02--el-signo-lo-pone-el-tipo-del-movimiento-no-una-columna)).
+
+**Por qué en una sola transacción:** una pata sin la otra haría aparecer o
+desaparecer plata sin un hecho que lo explique. Los `CHECK` de la migración
+`0030` impiden además una pata sin `traslado_id` o sin contraparte, y un índice
+único impide dos patas del mismo traslado en la misma cuenta.
+
+**Auditoría:** **una** fila por traslado —no una por pata—, dentro de la misma
+transacción ([ADR-0007](/decisiones/0007-auditoria-bloqueante/)), con las dos
+cuentas, el monto, la fecha y **los dos saldos resultantes**.
+
+---
+
+### RN-GAS-13 — Un traslado se anula entero, nunca una pata sola
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2).
+
+Anular un traslado anula **las dos patas a la vez**, con un mismo motivo y en una
+sola transacción, y deja una sola fila en la bitácora. Intentar anular una pata
+suelta por la anulación de movimientos se rechaza (`409`) con un mensaje que
+indica anular el traslado completo.
+
+Se rechaza también:
+
+- Si el traslado **ya está anulado** — [RN-GAS-05](#rn-gas-05--un-movimiento-no-se-edita-se-anula-con-motivo):
+  se anula una sola vez.
+- Si el **destino ya no tiene el saldo** para devolver. Si a la caja menor le
+  entraron $300.000 y ya se gastaron $200.000, anular el traslado la dejaría en
+  −$200.000. Es [RN-GAS-03](#rn-gas-03--ninguna-cuenta-queda-en-negativo-por-ninguna-vía)
+  aplicada al revés, igual que al anular un ingreso ya gastado: primero se
+  corrige lo que se hizo con la plata.
+
+**Por qué:** lo único que hace correcto a un traslado es que sus dos patas sumen
+cero. Anular una sola rompería justamente eso.
+
+---
+
+### RN-GAS-14 — Quién opera la plata: admin todo, contador mira, pos su caja menor
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «los tres son verdad».
+
+| Rol | Qué puede en tesorería |
+| --- | --- |
+| `admin` | Todo: gastos, ingresos, saldos iniciales, traslados, anulaciones, cuentas, arqueos |
+| `contador` | **Solo lectura**: ve todas las cuentas, el libro y los arqueos; no registra nada |
+| `pos` | **Solo la caja menor**: ve su saldo y su libro y registra gastos y arqueos de esa caja, **sin tope** de monto mientras haya saldo |
+| `seller` | Nada |
+
+El detalle celda por celda vive en la
+[matriz de permisos](/dominio/roles-y-permisos/): `gastos:crear` es solo el
+egreso, `gastos:registrar` (ingreso y saldo inicial) y `gastos:trasladar` son
+solo del `admin`.
+
+Que el `pos` opere **solo la caja menor** lo aplica el servicio, no la matriz:
+los listados (cuentas, libro, gastos por tipo) le devuelven solo esa caja, y
+pedir otra cuenta —leerla o gastar de ella— es un `403` con el mismo formato que
+un permiso que falta, auditado como `denied`.
+
+**Por qué el `pos` no registra ingresos:** plata que **entra** es plata que
+alguien declara que existe. Un gasto deja el cajón más vacío y se ve al contar;
+un ingreso inventado tapa un faltante. Lo firma quien responde por toda la plata.
+
+:::caution[Supuesto sin confirmar]
+Un usuario con `pos` y **sin** `admin` queda restringido a la caja menor aunque
+también tenga `contador`. Por la regla de multi-rol como unión
+([RN-ACC-01](/dominio/roles-y-permisos/#rn-acc-01--un-usuario-puede-tener-varios-roles-a-la-vez)),
+`pos` + `contador` vería todas las cuentas en lectura. Se eligió la lectura más
+cerrada; falta confirmarlo con Mao.
+:::
+
+:::caution[Supuesto sin confirmar]
+El `pos` también puede registrar una **compra** ([RN-GAS-11](#rn-gas-11--la-compra-a-proveedor-descuenta-de-una-cuenta)),
+y hoy esa compra puede pagarse desde cualquier cuenta. Si «solo la caja menor»
+vale también para el pago de compras, falta aplicarlo en Proveedores.
+:::
+
+---
+
+### RN-GAS-15 — Un arqueo cuenta la caja y fotografía el libro, sin tocarlo
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «contar la caja física,
+registrar diferencia y ajustar el libro»; «el admin arquea las dos; el POS solo
+la menor».
+
+Un arqueo registra **quién contó, cuándo (`ocurrido_el`), cuánto contó y el
+saldo del libro en ese momento**. La diferencia es `contado − libro`: positiva es
+un sobrante, negativa un faltante.
+
+| Diferencia | Estado en que nace | Libro |
+| --- | --- | --- |
+| Cero | `cuadrado` — termina ahí | No se toca |
+| Sobrante o faltante | `pendiente` — espera al `admin` ([RN-GAS-16](#rn-gas-16--toda-diferencia-la-aprueba-el-admin-antes-de-ajustar-el-libro)) | No se toca |
+
+Se rechaza:
+
+| Caso | Por qué |
+| --- | --- |
+| La cuenta es bancaria (`422`) | La plata de un banco no se cuenta en un cajón: se coteja contra el extracto. Se arquean la caja menor y la caja mayor |
+| Hay diferencia y no hay motivo de al menos 10 caracteres (`422`) | Es lo que el `admin` va a leer para aprobarla |
+| La caja ya tiene un arqueo `pendiente` (`409`) | Mientras no se resuelva, el libro no dice lo que hay en la caja y otro conteo daría la misma diferencia |
+| La fecha es futura (`422`) | [RN-GAS-08](#rn-gas-08--la-fecha-del-movimiento-es-cuándo-ocurrió-no-cuándo-se-registró) |
+| El `pos` arquea una caja que no es la menor (`403`, auditado) | [RN-GAS-14](#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor) |
+
+**Por qué una foto del libro y no una referencia:** el libro sigue moviéndose
+después del conteo, y la diferencia de ese día tiene que seguir explicándose
+meses después. El saldo que se guarda es el del libro **al registrar** el
+arqueo.
+
+**En la base:** a lo sumo un arqueo `pendiente` por caja (índice único parcial),
+la diferencia es exactamente la resta (`CHECK`), lo contado y la foto no se
+editan (trigger) y el rol de la aplicación no puede borrar arqueos.
+
+---
+
+### RN-GAS-16 — Toda diferencia la aprueba el admin antes de ajustar el libro
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «cualquier diferencia, sobrante
+o faltante, la aprueba el admin».
+
+Un arqueo `pendiente` se resuelve **una sola vez**, y solo lo resuelve el
+`admin` (`arqueos:aprobar`):
+
+- **Aprobar** escribe en el libro un `sobrante_de_arqueo` o un
+  `faltante_de_arqueo` por el valor absoluto de la diferencia, **con la fecha del
+  conteo**, en la misma transacción que pasa el arqueo a `aprobado`. El arqueo
+  queda apuntando a ese movimiento. La nota es opcional.
+- **Rechazar** lo pasa a `rechazado` **sin tocar el libro**. La nota es
+  obligatoria (al menos 10 caracteres): una diferencia que no se ajusta tiene que
+  quedar explicada en algún lado.
+
+Se rechaza:
+
+- Resolver un arqueo ya `aprobado`, `rechazado` o `cuadrado` (`409`).
+- Aprobar un faltante que dejaría la caja en negativo (`422`,
+  [RN-GAS-03](#rn-gas-03--ninguna-cuenta-queda-en-negativo-por-ninguna-vía)). Si
+  entre el conteo y la aprobación salió plata, el libro ya la descontó: el
+  arqueo sigue `pendiente`, y lo que corresponde es rechazarlo y volver a contar.
+
+**Por qué el `pos` no ajusta su propia caja:** si quien maneja la caja pudiera
+ajustar el libro a lo que contó, la caja cuadraría siempre y nadie respondería
+por la diferencia. El `pos` registra; el `admin` firma.
+
+**Auditoría:** registrar, aprobar y rechazar dejan su fila dentro de la misma
+transacción ([ADR-0007](/decisiones/0007-auditoria-bloqueante/)). Aprobar y
+rechazar comparten `arqueos:aprobar` y los separa `operacion`; la aprobación
+lleva el ajuste escrito y el saldo resultante.
+
+---
+
+### RN-GAS-17 — El ajuste de un arqueo no se anula suelto
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2).
+
+Anular un `sobrante_de_arqueo` o un `faltante_de_arqueo` por la anulación de
+movimientos se rechaza (`409`), con un mensaje que nombra el arqueo. Es el mismo
+criterio que una pata de traslado
+([RN-GAS-13](#rn-gas-13--un-traslado-se-anula-entero-nunca-una-pata-sola)): el
+arqueo aprobado dice que el libro coincide con lo contado, y anular el ajuste lo
+contradiría. Si la caja volvió a descuadrar, se registra un arqueo nuevo.
+
+**Quién ve los arqueos:** el `admin` y el `contador`, los de todas las cajas; el
+`pos`, solo los de la caja menor. Cada arqueo dice quién contó y quién lo
+resolvió.
+
+---
+
+### RN-GAS-18 — Un comprobante por movimiento, y no se cambia
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «PDF o foto, hasta 5 MB, uno».
+
+Cada movimiento del libro puede llevar **un** comprobante: el PDF de la factura
+o la foto del recibo. Se guarda en la base (no en un disco aparte), así el
+respaldo de la base ya lo incluye.
+
+- Formatos: **PDF, JPEG, PNG y WebP**. El tipo se comprueba por el contenido
+  del archivo, no por la extensión: un archivo que dice ser PDF y no lo es se
+  rechaza (`422`), igual que un formato fuera de la lista.
+- Tamaño: **hasta 5 MB**. Más grande se rechaza con `413`.
+- Uno por movimiento: adjuntar un segundo se rechaza (`409`). No se reemplaza
+  ni se borra — es el soporte con el que se registró el gasto.
+- Si el movimiento se anula, el comprobante **se queda**: explica qué fue lo
+  que se anuló.
+
+En la lista de movimientos cada uno dice si tiene comprobante
+(`tieneComprobante`); el archivo se descarga aparte, con su nombre original.
+
+**Quién adjunta y quién ve:** adjunta quien puede registrar el gasto, con el
+mismo alcance ([RN-GAS-14](#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor)):
+el `admin` en cualquier movimiento, el `pos` solo en los de la caja menor. Ven el
+comprobante el `admin`, el `contador` (todos) y el `pos` (los de la caja menor).
+
+**Auditoría:** adjuntar deja su fila en la misma transacción
+([ADR-0007](/decisiones/0007-auditoria-bloqueante/)), bajo `gastos:crear` con
+`operacion: comprobante`: nombre, tipo, tamaño y la huella SHA-256 del archivo
+— nunca el archivo.
+
+---
+
+### RN-GAS-19 — El comprobante es inmutable también en la base
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2).
+
+La base lo garantiza aunque alguien escriba sin pasar por la aplicación: un
+trigger rechaza cualquier cambio a un comprobante, el rol de la aplicación no
+tiene permiso de borrar, y la tabla repite los topes (tipo permitido, hasta 5 MB,
+tamaño igual al contenido) como `CHECK`. Migración `0034`.
+
+---
+
+### RN-GAS-20 — Una factura repetida avisa, no bloquea
+
+**Estado:** ✅ Confirmada por Aquazaku (tramo 2): «avisar, no bloquear» —
+«muestra la advertencia pero deja registrar si se confirma».
+
+Al registrar un gasto con número de factura, si ese número ya está en **otro
+gasto sin anular**, el sistema no lo registra todavía: avisa (`409`,
+`FACTURA_REPETIDA`) y muestra con qué gastos coincide (fecha, monto, cuenta y
+tipo). Si de verdad es otro pago de la misma factura —un abono, por ejemplo—,
+se confirma y se registra.
+
+- El número se compara **sin espacios y en mayúsculas**: « fe 12 » y «FE12» son
+  la misma factura. Lo guardado queda como se escribió.
+- Un gasto **anulado** no cuenta: si la factura se cargó mal y se anuló, se
+  puede volver a cargar sin aviso.
+- Un gasto **sin** número de factura nunca avisa.
+- El `pos` solo ve las coincidencias de la caja menor. Si la factura ya está en
+  otra cuenta, igual recibe el aviso, pero sin el detalle de esa cuenta.
+
+**Auditoría:** el aviso deja una fila `denied` con motivo `FACTURA_REPETIDA`. Si
+se confirma, la fila del gasto registra `facturaRepetidaConfirmada: true` y con
+qué gastos coincidía.
+
+---
+
+## Lo que el tramo 2 todavía no trae
+
+El tramo 1 dejó pendientes los traslados y el arqueo. Los **traslados** ya están
+([RN-GAS-12](#rn-gas-12--un-traslado-son-dos-patas-que-se-escriben-juntas) y
+[RN-GAS-13](#rn-gas-13--un-traslado-se-anula-entero-nunca-una-pata-sola)), los
+permisos por rol también ([RN-GAS-14](#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor)),
+el **arqueo de caja**
+([RN-GAS-15](#rn-gas-15--un-arqueo-cuenta-la-caja-y-fotografía-el-libro-sin-tocarlo)
+a [RN-GAS-17](#rn-gas-17--el-ajuste-de-un-arqueo-no-se-anula-suelto)) y los
+**comprobantes y el aviso de factura repetida**
+([RN-GAS-18](#rn-gas-18--un-comprobante-por-movimiento-y-no-se-cambia)
+a [RN-GAS-20](#rn-gas-20--una-factura-repetida-avisa-no-bloquea)) también.
 
 | Qué | Por qué espera |
 | --- | --- |
-| **Traslados entre cajas** | El libro ya tiene los dos tipos y los invariantes en la base; falta el servicio y la pantalla |
-| **Arqueo de caja** | Contar la plata física y registrar la diferencia contra el libro |
 | **Clasificación contable** | `clasificacion` existe y está en `NULL` — RN-GAS-06 |
+| **Conciliación bancaria** | Fuera de alcance por decisión del negocio: «no necesito que el sistema concilie mis cuentas bancarias» |
 
 Los cuatro tipos de movimiento que usan traslado y arqueo (`traslado_salida`,
 `traslado_entrada`, `sobrante_de_arqueo`, `faltante_de_arqueo`) están declarados
 en el enum **desde el primer día**, con sus `CHECK` y su índice único. No es
 especulación: `efecto` es una columna generada cuya expresión enumera los tipos
 negativos, y agregarle un valor después obliga a reconstruir la columna sobre una
-tabla con historia. Cuatro renglones hoy dejan el tramo 2 puramente aditivo — el
-mismo argumento por el que `medio_de_pago` nació con `credito`.
+tabla con historia. Cuatro renglones en el tramo 1 dejaron los traslados y los
+ajustes de arqueo puramente aditivos — el arqueo solo agregó su propia tabla
+(migración `0033`), sin tocar el libro —, igual que `medio_de_pago` nació con
+`credito`.

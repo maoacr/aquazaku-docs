@@ -74,7 +74,7 @@ personas placeholder) se resuelven en la implementación. Referencia: memoria
 | --- | --- | --- |
 | **Fundación** | M0 (Auth + RBAC) | Sin identidad no hay permisos, sin permisos no hay módulo que funcione. |
 | **Operacionales** | M1–M7 (Productos, Stock, Insumos, Producción, Clientes, Ventas, Retornables) | Son los módulos que operan el negocio día a día. Cada uno depende del anterior. |
-| **Soporte y control** | M10, M9, M11, M12, M13 (Precios, Proveedores, Contador, Alertas, Auditoría) | Son módulos que **consumen** lo que los operacionales ya registran, o que **auditan** lo que ya pasó. No son blockers de la operación. |
+| **Soporte y control** | M10, M9, M11, M12, M13, M17 (Precios, Proveedores, Contador, Alertas, Auditoría, Gastos y tesorería) | Son módulos que **consumen** lo que los operacionales ya registran, o que **auditan** lo que ya pasó. No son blockers de la operación. |
 | **Post-MVP** | M8 (Rutas y seller mobile) | Mobile-first del seller + rutas con offline-first se difiere a post-MVP (decisión `estrategia/mvp-scope-web-first`). |
 
 ### 5. Cada módulo pasa por el pipeline SDD completo
@@ -160,8 +160,8 @@ La **matriz completa celda por celda** está en
 
 ## Módulos del sistema
 
-El sistema se divide en **16 módulos** numerados M0–M15 (M8 diferido a
-post-MVP). M14 y M15 no estaban en el plan original: salieron de ver el sistema
+El sistema se divide en **18 módulos** numerados M0–M17 (M8 diferido a
+post-MVP). M14 a M17 no estaban en el plan original: salieron de ver el sistema
 en manos de quien lo usa. El número indica el orden de construcción sugerido, no prioridad de
 negocio: M0 es fundación porque todo lo demás lo necesita, no porque sea el
 más visible.
@@ -187,6 +187,8 @@ más visible.
 | M13 | **Auditoría** | Quién hizo qué cuándo; transversal — todo módulo registra | `admin` (consulta) | M0 + transversal | ✅ entregado en M0 |
 | M14 | **Clientes ubicables** | Dirección en nomenclatura colombiana, municipio del DANE, pin que pone la persona, y al menos un teléfono | `admin`, `pos`, `seller`, `contador` | M0, M5 | ✅ terminado |
 | M15 | **Seguimientos** | La lista de direcciones a las que hay que llamar, con su propio módulo; el tablero solo avisa cuántas hay | `admin`, `seller`, `pos`, `contador` | M0, M5 | ✅ terminado |
+| M16 | **Alta de cliente en pasos** | Documento, teléfonos y dirección en un solo recorrido y una sola transacción | `admin`, `pos` | M0, M5, M14 | ✅ terminado |
+| M17 | **Gastos y tesorería** | Un solo libro de dinero: gastos, caja menor, caja mayor y cuentas bancarias, traslados, arqueo con aprobación del admin, comprobantes y aviso de factura repetida. Sin conciliación bancaria | `admin` (todo), `pos` (caja menor), `contador` (consulta) | M0 | 🚧 construido en ramas, pendiente de merge |
 
 ### Reglas del orden
 
@@ -201,7 +203,7 @@ más visible.
 5. **M10 va antes que M6** si se quiere validar precios antes de vender; o
    puede ir después de M6 si se arranca con precios hardcodeados y se
    flexibiliza después. Decisión de cadencia.
-6. **M9, M11, M12, M13** son soporte — entran cuando los operacionales ya
+6. **M9, M11, M12, M13, M17** son soporte — entran cuando los operacionales ya
    tienen datos reales para consumir/auditar.
 7. **M8 queda explícitamente fuera del MVP.** Se referencia acá para que no
    se olvide, pero no se implementa en esta fase.
@@ -222,7 +224,8 @@ linkea.
 | M6 | [Ventas](/dominio/ventas/) | RN-VEN-01 a 13 (inmutabilidad, anulación, precios, descuentos, factura) |
 | M7 | [Botellones y bases](/dominio/botellones-y-bases/) | RN-ENV-01+ y RN-BAS-01+ (entrega híbrida, daño con tarifa, id_sticker) |
 | M9 | [Proveedores](/dominio/proveedores/) | RN-PRO-01 a 07 (la compra le pone nombre al inventario que ya entra, crédito modelado sin ejercerse, aviso de vencidas) |
-| M11 | [Contador](/dominio/contador/) | RN-CON-01 a 09 (lee y no escribe, reportes reproducibles, el extracto cuadra o lo dice, cartera por edad, resumen mensual por meses enteros, columnas a elección salvo el monto, y el hueco de los gastos declarado) |
+| M11 | [Contador](/dominio/contador/) | RN-CON-01 a 10 (lee y no escribe, reportes reproducibles, el extracto cuadra o lo dice, cartera por edad, resumen mensual por meses enteros, columnas a elección salvo el monto; RN-CON-09 —el hueco de los gastos— derogada por RN-CON-10: los gastos viven en el libro de M17) |
+| M17 | [Gastos y tesorería](/dominio/gastos/) | RN-GAS-01 a 20 (un solo libro, saldo derivado y nunca negativo, anular en vez de editar, tipo de gasto como hecho, traslados de dos patas, permisos por rol, arqueo aprobado por el admin, comprobantes inmutables, factura repetida avisa) |
 | M0 | [Roles y permisos](/dominio/roles-y-permisos/) | RN-ACC-01 a 05 (multi-rol, UI oculta, alcance, auditoría, desactivación) |
 
 ---
@@ -265,13 +268,13 @@ puede arrancar en `design` mientras el anterior está en `apply`, pero no antes.
 
 ## Estado actual
 
-**Al 11-oct-2026:**
+**Al 12-nov-2026:**
 
 | Fase | Módulo |
 | --- | --- |
-| ✅ **Terminado** | **M0 — Auth + RBAC** · **M1 — Productos** · **M2 — Stock** · **Fase de diseño** (marca, vidrio, agua, estados, vacíos, voz de usted, accesibilidad) · **M3 — Insumos** · **M4 — Producción** · **M5 — Clientes** · **M6 — Ventas** · **M7 — Retornables** · **M9 — Proveedores** · **M11 — Contador** · **M12 — Alertas** · **M15 — Seguimientos** |
+| ✅ **Terminado** | **M0 — Auth + RBAC** · **M1 — Productos** · **M2 — Stock** · **Fase de diseño** (marca, vidrio, agua, estados, vacíos, voz de usted, accesibilidad) · **M3 — Insumos** · **M4 — Producción** · **M5 — Clientes** · **M6 — Ventas** · **M7 — Retornables** · **M9 — Proveedores** · **M11 — Contador** · **M12 — Alertas** · **M15 — Seguimientos** · **M16 — Alta de cliente en pasos** |
 | Design en curso | — |
-| Apply en curso | — |
+| Apply en curso | **M17 — Gastos y tesorería**: tramos 1 y 2 construidos en ramas; falta el merge y aplicar en producción las migraciones `0030` a `0034` |
 
 | Pendiente | — |
 | Diferido (post-MVP) | M8 — Rutas y seller mobile |
