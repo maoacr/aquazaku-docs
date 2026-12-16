@@ -121,6 +121,39 @@ lado de una cuenta de la nueva.
 día de la planta. Pedirle a la pantalla que arme el rango dejaría que el browser
 del usuario —en otra zona horaria— pida un mes que no es el del negocio.
 
+### El recaudo de ventas no tiene endpoint propio
+
+El ingreso de una venta o de un abono **no se registra con `POST
+/gastos/ingresos`**. Lo escriben `POST /ventas` y `POST /cobros`, dentro de su
+propia transacción
+([RN-GAS-21](/dominio/gastos/#rn-gas-21--la-venta-cobrada-en-el-acto-entra-al-libro-sola)).
+
+Las dos rutas aceptan `cuentaId` opcional, y la obligatoriedad la decide el medio
+de pago — **la forma** se valida con zod, **la regla** la aplica el servicio, que
+es quien la conoce:
+
+| `medioDePago` | `cuentaId` | Qué pasa |
+| --- | --- | --- |
+| `efectivo` | **prohibido** | Entra a la caja menor activa. Mandarlo da 422 `CUENTA_SIN_PAGO` |
+| `transferencia` | **obligatorio** | Entra a esa cuenta. Faltando, 422 `CUENTA_REQUERIDA` |
+| `credito` | prohibido | No escribe movimiento: la plata no llegó |
+
+La función es `registrarRecaudo(tx, datos, registradoPor, contexto)` en
+`gastos/libro.ts`, espejo exacto de `registrarPagoDeCompra`: **recibe la
+transacción abierta y no abre la suya**, y no chequea saldo, porque es plata que
+entra. La inversa, `anularRecaudoDeVenta`, sí lo chequea: quitar un ingreso baja
+el saldo y puede dejar la cuenta en negativo.
+
+:::caution[`corregirVenta` no pasa por `anularVenta`]
+Corregir **reemplaza** en vez de anular, y reusa las piezas de abajo. El recaudo
+viejo hay que bajarlo explícitamente: si no, queda vivo mientras la venta nueva
+escribe el suyo, y la misma plata se cuenta dos veces.
+
+Los dos índices únicos parciales de la migración `0036` **no** lo atrapan: son
+dos ventas con ids distintos, cada una con un recaudo vivo. Lo encontró un test,
+no el esquema.
+:::
+
 ### Traslados
 
 | Método | Ruta | Permiso |
@@ -223,6 +256,8 @@ Una UI que oculta sin que el backend rechace es seguridad de fachada.
 | `COMPROBANTE_NO_COINCIDE_CON_SU_TIPO` | 422 | Los bytes no son del tipo declarado. |
 | `COMPROBANTE_DEMASIADO_GRANDE` | 413 | Más de 5 MB. |
 | `FACTURA_REPETIDA` | 409 | **Avisa, no bloquea** — ver abajo. |
+| `CUENTA_REQUERIDA` | 422 | Venta o cobro por transferencia sin `cuentaId`. |
+| `CUENTA_SIN_PAGO` | 422 | Llegó `cuentaId` con un medio de pago que no mueve plata ahora. |
 
 ### `FACTURA_REPETIDA` es distinto
 

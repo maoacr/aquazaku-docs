@@ -318,7 +318,7 @@ El extracto y el resumen mensual **no suman los gastos**, y es a propósito:
 cuentan documentos —lo que se vendió, se cobró, se compró—, mientras el libro
 de dinero cuenta plata. Son dos libros distintos que contestan dos preguntas
 distintas
-([RN-GAS-10](/dominio/gastos/#rn-gas-10--el-dinero-que-entra-por-ventas-se-registra-como-recaudo-y-no-toca-m6)).
+([RN-GAS-21](/dominio/gastos/#rn-gas-21--la-venta-cobrada-en-el-acto-entra-al-libro-sola)).
 Por eso el extracto conserva la palabra **compras** y ninguna columna se llama
 «gastos».
 

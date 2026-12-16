@@ -248,23 +248,30 @@ hecho escrito.
 
 ---
 
-### RN-GAS-10 — El dinero que entra por ventas se registra como recaudo, y no toca M6
+### RN-GAS-10 — El recaudo de ventas se registra aparte, cuando la plata entra a la caja
 
-**Estado:** ✅ Confirmada (12-nov-2026).
+**Estado:** ⛔ **Reemplazada** el 15-dic-2026 por
+[RN-GAS-21](#rn-gas-21--la-venta-cobrada-en-el-acto-entra-al-libro-sola).
 
-El efectivo de las ventas entra al libro como un `ingreso` de tipo
-`recaudo_de_ventas`, cuando alguien lo mete a la caja.
+Decía: el efectivo de las ventas entra al libro como un `ingreso` de tipo
+`recaudo_de_ventas` cuando alguien lo mete a la caja, en un acto **distinto y
+posterior** a la venta.
 
-**Por qué:** la venta ya quedó escrita cuando ocurrió
-([Ventas](/dominio/ventas/)). En qué cuenta aterrizó la plata es un hecho
-**distinto y posterior** — en la vida real el vendedor entrega el efectivo del
-día y recién ahí la plata está en la caja.
+**Por qué se escribió:** la venta ya queda escrita cuando ocurre
+([Ventas](/dominio/ventas/)), y en la vida real el vendedor entrega el efectivo
+del día más tarde. Separar los dos hechos parecía respetar esa secuencia.
 
-**Corolario importante:** el libro de dinero y
-[el extracto del contador](/dominio/contador/) son **dos libros distintos**. Uno
-cuenta documentos (base devengo), el otro cuenta plata (base caja). Ninguno es
-el otro, y eso no es un defecto a corregir: son las dos preguntas que hay que
-poder contestar por separado.
+**Por qué se reemplazó:** dejaba el libro cojo. La plata que SALE pasaba por el
+libro —gastos, compras, traslados— y la que ENTRA dependía de que alguien se
+acordara de cargarla a mano. El módulo mostraba menos plata de la que hay, por
+todo lo vendido, y ningún movimiento lo explicaba. Es el mismo argumento de
+[RN-GAS-11](#rn-gas-11--la-compra-a-proveedor-descuenta-de-una-cuenta) leído al
+revés: separar el documento de su efecto deja que alguien registre uno y se
+olvide del otro.
+
+**El corolario de los dos libros no se fue con ella**: sobrevive en
+[RN-GAS-21](#rn-gas-21--la-venta-cobrada-en-el-acto-entra-al-libro-sola), porque
+nunca dependió de cuándo se escribe el recaudo.
 
 ---
 
@@ -563,6 +570,70 @@ qué gastos coincidía.
 
 ---
 
+### RN-GAS-21 — La venta cobrada en el acto entra al libro sola
+
+**Estado:** ✅ Confirmada (15-dic-2026). Reemplaza a
+[RN-GAS-10](#rn-gas-10--el-recaudo-de-ventas-se-registra-aparte-cuando-la-plata-entra-a-la-caja).
+
+Una venta cobrada en el acto, y el abono de un crédito, escriben su `ingreso` de
+tipo `recaudo_de_ventas` **en la misma transacción** que la venta o el cobro. Ya
+no hay un segundo acto que alguien tenga que recordar.
+
+Cuál es «el acto» depende del medio de pago, y las tres puntas son distintas:
+
+| Medio de pago | Qué pasa en el libro |
+| --- | --- |
+| `efectivo` | Entra a la **caja menor activa**. No se pregunta cuál: es la única que recibe efectivo de mostrador |
+| `transferencia` | Entra a la cuenta que se indique. **La cuenta es obligatoria** |
+| `credito` | **No escribe nada.** La plata todavía no llegó; entra el día que se abona |
+
+**Por qué el efectivo no pregunta:** ofrecer la cuenta sería ofrecer un error.
+En el mostrador el efectivo va al cajón, y el cajón es la caja menor. Preguntarlo
+en cada venta agrega una decisión que siempre tiene la misma respuesta.
+
+**Por qué la transferencia sí:** una transferencia llega a una cuenta concreta y
+el sistema no puede adivinar a cuál. Sin ese dato el ingreso quedaría en el libro
+sin decir dónde está la plata, que es justo lo que el libro existe para contestar.
+
+:::caution[La venta no guarda la cuenta]
+La cuenta vive en el **movimiento**, no en la venta. Copiarla en los dos lados
+sería tener el mismo hecho escrito dos veces, con dos caminos para que diverja.
+
+Corolario incómodo pero asumido: **corregir** una venta por transferencia obliga
+a volver a elegir la cuenta, porque la pantalla no tiene de dónde leerla.
+:::
+
+**Anular o corregir baja el recaudo.** Anular una venta anula su ingreso.
+Corregirla también: una corrección **reemplaza** en vez de anular
+([RN-VEN-16](/dominio/ventas/#rn-ven-16--corregir-una-venta-es-reemplazarla-no-editarla)),
+así que el recaudo viejo hay que bajarlo explícitamente — si no, la venta nueva
+escribe el suyo y la misma plata queda contada dos veces. Un índice único por
+venta no alcanza para atraparlo: son dos ventas con ids distintos.
+
+Y a diferencia del ingreso, **quitarlo sí mira el saldo**: sacar plata que ya se
+gastó dejaría la cuenta en negativo, y eso se rechaza igual que un egreso
+([RN-GAS-03](#rn-gas-03--ninguna-cuenta-queda-en-negativo-por-ninguna-vía)).
+
+**Corolario que no cambió:** el libro de dinero y
+[el extracto del contador](/dominio/contador/) siguen siendo **dos libros
+distintos**. Uno cuenta documentos (base devengo), el otro cuenta plata (base
+caja). Que ahora el recaudo se escriba solo no los funde: la venta a crédito
+entra al extracto el día que se factura y al libro el día que se cobra. Ninguno
+es el otro, y eso no es un defecto a corregir: son las dos preguntas que hay que
+poder contestar por separado.
+
+:::note[Las ventas anteriores al 15-dic-2026 no tienen movimiento]
+Son 1.025, y se quedan sin recaudo a propósito. De una venta vieja no se sabe a
+qué cuenta entró la plata; inventarlo sería escribir un hecho falso en el libro,
+y un libro con hechos inventados no sirve para lo único que sirve un libro.
+
+El saldo de las cuentas **no** arrastra ese hueco: arranca de los saldos
+iniciales cargados a mano, que ya reflejaban la plata real del día que se
+cargaron.
+:::
+
+---
+
 ## Lo que el tramo 2 todavía no trae
 
 El tramo 1 dejó pendientes los traslados y el conteo de caja. Los **traslados** ya están
@@ -570,8 +641,8 @@ El tramo 1 dejó pendientes los traslados y el conteo de caja. Los **traslados**
 [RN-GAS-13](#rn-gas-13--un-traslado-se-anula-entero-nunca-una-pata-sola)), los
 permisos por rol también ([RN-GAS-14](#rn-gas-14--quién-opera-la-plata-admin-todo-contador-mira-pos-su-caja-menor)),
 el **conteo de caja**
-([RN-GAS-15](#rn-gas-15--un-conteo de caja-cuenta-la-caja-y-fotografía-el-libro-sin-tocarlo)
-a [RN-GAS-17](#rn-gas-17--el-ajuste-de-un-conteo de caja-no-se-anula-suelto)) y los
+([RN-GAS-15](#rn-gas-15--un-conteo-de-caja-cuenta-la-caja-y-fotografía-el-libro-sin-tocarlo)
+a [RN-GAS-17](#rn-gas-17--el-ajuste-de-un-conteo-de-caja-no-se-anula-suelto)) y los
 **comprobantes y el aviso de factura repetida**
 ([RN-GAS-18](#rn-gas-18--un-comprobante-por-movimiento-y-no-se-cambia)
 a [RN-GAS-20](#rn-gas-20--una-factura-repetida-avisa-no-bloquea)) también.
