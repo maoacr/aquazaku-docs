@@ -67,7 +67,9 @@ hacer era la **edición**, no la corrección.
 **Estado:** ✅ Confirmada — base consolidada, reglas complementarias abajo.
 
 Anular devuelve el producto al stock de la ubicación de origen, revierte el
-movimiento de envases y ajusta el saldo del cliente si fue a crédito.
+movimiento de envases, ajusta el saldo del cliente si fue a crédito y **baja el
+recaudo del libro de dinero** si la venta se cobró en el acto
+([RN-GAS-21](/dominio/gastos/#rn-gas-21--la-venta-cobrada-en-el-acto-entra-al-libro-sola)).
 
 La anulación exige **motivo obligatorio** y queda registrada con su responsable
 y fecha. La venta anulada no desaparece: cambia de estado.
