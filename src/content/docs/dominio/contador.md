@@ -66,22 +66,59 @@ donde el pasado se puede editar produce reportes que hay que volver a sacar
 
 ---
 
-## RN-CON-03 — El reporte cuadra, o dice que no cuadra
+## RN-CON-03 — Todo total viene con su descomposición
 
-**Estado:** ✅ Confirmada (28-ago-2026).
+**Estado:** ✅ Confirmada (28-ago-2026) · 🔧 Revisada (18-dic-2026).
 
-Todo total viene con su descomposición, y la suma se verifica:
+Todo total viene con su descomposición, para que se pueda ver de qué está hecho:
 
 ```
-ventas del período = efectivo + transferencia + crédito
+devengado.ingresos → de eso, cuánto se pactó a crédito (devengado.aCredito)
+caja.entradas      → efectivo + transferencia
 ```
-
-Si no cierra, el reporte **lo dice en la cara** en vez de mostrar un número que
-parece bien.
 
 Es el mismo criterio que la ley de conservación de botellones
-([RN-ENV-02](/dominio/botellones-y-bases/)): un descuadre que nadie ve es peor
-que uno ruidoso, porque se descubre meses después y ya no se puede reconstruir.
+([RN-ENV-02](/dominio/botellones-y-bases/)): un número que no se puede abrir no
+se puede auditar, y el descuadre se descubre meses después, cuando ya no se
+puede reconstruir.
+
+:::caution[Qué cambió el 18-dic-2026, y por qué]
+Esta regla decía «el reporte cuadra, o dice que no cuadra», y el extracto
+devolvía un booleano `cuadra` que el tablero mostraba como aviso rojo. **Ese
+booleano no podía dar `false` nunca**, así que se retiró.
+
+Comparaba la descomposición por medio de pago contra el total de entradas, pero
+las dos cifras se calculaban sobre el mismo conjunto de filas: la igualdad era
+tautológica. Y no había forma de construir el caso contrario, porque
+`medio_de_pago` es `NOT NULL` en `ventas`, `cobros` y `compras` — no existe una
+entrada sin medio que pudiera descuadrarla.
+
+Un guardia que no puede fallar es peor que ninguno: ocupa el lugar del que sí
+haría falta. Lo que esta regla pide ahora es lo que sí se puede sostener —que
+todo total se pueda abrir— y el cuadre de verdad, plata contra plata, es contra
+[el libro de dinero](/dominio/gastos/)
+([RN-GAS-21](/dominio/gastos/#rn-gas-21--la-venta-cobrada-en-el-acto-entra-al-libro-sola)), que es otro trabajo.
+
+La descomposición también cambió de forma: el crédito salió de los medios de
+pago de caja, porque el crédito no es una manera de que entre plata — es la
+promesa de que va a entrar. Vive en `devengado.aCredito`.
+:::
+
+:::note[El «neto» del extracto se partió en dos]
+Hasta el 18-dic-2026 el extracto devolvía `entradas`, `salidas` y `neto` en un
+solo juego de totales que **mezclaba las dos bases contables** de
+[RN-GAS-21](/dominio/gastos/#rn-gas-21--la-venta-cobrada-en-el-acto-entra-al-libro-sola):
+las ventas entraban con signo positivo y los cobros también, así que una venta a
+crédito y su cobro posterior sumaban dos veces.
+
+Medido el 12-nov-2026 contra la base de desarrollo: $665.000 vendidos a crédito
+con sus cobros ya registrados daban $1.330.000 de entradas, y el tablero mostraba
+un «Neto del período» inflado un 23 %.
+
+Ahora hay dos juegos, `devengado` y `caja`, y ninguna etiqueta que no diga cuál
+es. No se arregló eligiendo una base: las dos preguntas son legítimas y hacen
+falta por separado.
+:::
 
 ---
 
