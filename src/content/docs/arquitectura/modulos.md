@@ -221,7 +221,7 @@ las reglas de negocio de cada módulo, ver [Dominio](/dominio/).
   facturas sin emitir, ventas por concepto, descargas CSV/PDF.
 - **Roles:** `contador`, `admin`.
 - **Depende de:** M0 + datos reales de M5, M6, M7, M9, M10.
-- **Doc de dominio:** [Contador](/dominio/contador/) — RN-CON-01 a 10
+- **Doc de dominio:** [Contador](/dominio/contador/) — RN-CON-01 a 11
   (RN-CON-09 derogada por M17: los gastos ya se registran).
 - **Estado:** ✅ **implementado**. El código vive en `api/src/modules/contador`
   desde el 30-ago-2026, con su pantalla en `web/`.
