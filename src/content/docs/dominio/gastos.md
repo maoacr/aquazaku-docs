@@ -650,6 +650,59 @@ cargaron.
 
 ---
 
+### RN-GAS-22 — La devolución de una venta ya cobrada devuelve la plata
+
+**Estado:** ✅ Confirmada (18-dic-2026).
+
+Simétrica a
+[RN-GAS-21](#rn-gas-21--la-venta-cobrada-en-el-acto-entra-al-libro-sola): si la
+venta hizo entrar plata, la devolución la hace salir. El egreso se escribe **en
+la misma transacción** que la devolución, con tipo `devolucion_a_cliente`.
+
+| Medio de pago de la venta | Qué pasa en el libro |
+| --- | --- |
+| `efectivo` o `transferencia` | Sale un egreso por lo que valía lo devuelto, de **la cuenta que se elija** |
+| `credito` | **No sale nada.** Nunca entró plata; solo baja la deuda del cliente |
+
+**Por qué se elige la cuenta y no se deduce.** La plata casi siempre sale de la
+caja menor, que es donde está el efectivo del mostrador. Pero puede no alcanzar
+—una devolución grande a primera hora— y entonces sale de la caja mayor. Es la
+misma decisión que ya se toma al registrar un gasto, y se toma igual.
+
+Deducirla del recaudo original tampoco serviría para las ventas anteriores al
+15-dic-2026, que no tienen movimiento: no habría de dónde leerla.
+
+:::caution[Y sigue sin poder dejar una cuenta en negativo]
+[RN-GAS-03](#rn-gas-03--ninguna-cuenta-queda-en-negativo-por-ninguna-vía) vale
+acá como en cualquier otro egreso. Si la cuenta elegida no tiene con qué, el
+reembolso se rechaza diciendo cuánto hay y cuánto falta — y quien opera elige
+otra cuenta o traslada plata primero.
+
+No se permite el negativo «porque el hecho ya ocurrió»: una cuenta en negativo
+no es un dato, es un error que después nadie puede explicar.
+:::
+
+:::note[Cuelga de la devolución, no de la venta]
+El movimiento lleva `devolucion_relacionada`, no `venta_relacionada`. Dos
+razones, las dos de integridad:
+
+- `movimientos_dinero_un_recaudo_por_venta` es un índice único parcial sobre
+  `venta_relacionada`: un egreso con esa columna chocaría contra el recaudo de
+  la misma venta y el reembolso no podría escribirse nunca.
+- De una venta puede volver producto **más de una vez**, y cada devolución es su
+  propio hecho con su propia plata.
+
+La venta se alcanza igual, porque la devolución la referencia.
+:::
+
+**Lo que valía lo devuelto, no lo que se acreditó.** El monto del egreso sale de
+`cantidad × precio de la línea`, no de `montoAcreditado` — que vale `0.00` en
+una venta de contado porque no hay deuda que bajar. Es la misma distinción que
+[RN-CON-11](/dominio/contador/#rn-con-11--la-devolución-resta-de-lo-facturado-y-el-total-lo-dice)
+hace del lado del extracto.
+
+---
+
 ## Lo que el tramo 2 todavía no trae
 
 El tramo 1 dejó pendientes los traslados y el conteo de caja. Los **traslados** ya están
