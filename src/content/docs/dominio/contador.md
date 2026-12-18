@@ -367,6 +367,61 @@ la contadora. El campo existe —`clasificacion`— y **está en `NULL`**
 queda abierto en la pregunta 47.
 :::
 
+---
+
+## RN-CON-11 — La devolución resta de lo facturado, y el total lo dice
+
+**Estado:** ✅ Confirmada (18-dic-2026).
+
+Una devolución **baja lo facturado**. No suma a lo causado.
+
+```
+Se facturó  = ventas + recargos − devoluciones
+Se causó    = compras a proveedores
+Margen      = se facturó − se causó
+```
+
+**Por qué.** Lo que el cliente devolvió nunca fue una venta. Dejarlo sumado
+arriba es facturación fantasma: quien lee «se facturó $10.564.500» cree que
+vendió eso, y no es cierto. Y del otro lado era peor: «se causó» terminaba
+mezclando compras a proveedores con mercadería que volvió, que no se parecen en
+nada.
+
+**El margen no cambia.** Noventa mil menos veinte mil son setenta mil, se reste
+arriba o se sume abajo. Lo que cambia es cada cifra por separado — que es lo que
+alguien lee.
+
+:::note[Un total más chico tiene que decir por qué]
+«Se facturó» viene **neto**, así que no coincide con la suma de las ventas de la
+tabla de abajo. Esa diferencia, sin explicación, se lee como un error del
+reporte y manda a alguien a sumar a mano.
+
+Por eso el extracto devuelve `devengado.devoluciones` —lo restado, aparte— y la
+pantalla lo dice: «neto de $20.000 devueltos». Lo mismo en el tablero, donde
+«Vendido en el período» también resta lo devuelto.
+
+Es la misma exigencia de [RN-CON-03](#rn-con-03--todo-total-viene-con-su-descomposición):
+todo total se tiene que poder abrir.
+:::
+
+:::caution[El signo no alcanza para decidir el renglón]
+La compra y la devolución llevan las dos `signo: -1` —por las dos sale valor— y
+van a renglones **opuestos**: la compra es un costo que sí se causó, la
+devolución es una venta que no existió. Por eso cada movimiento declara su
+`renglonDeDevengo` (`ingresos` | `egresos`) en vez de que el total lo deduzca
+del signo, que fue exactamente el error que tenía.
+:::
+
+:::caution[Lo que esto no arregla: `aCredito` no baja]
+Devolver una venta a crédito **no** baja `devengado.aCredito`. La fila de la
+devolución no dice de qué medio de pago era la venta que la originó —su
+`medioDePago` es `null` a propósito, porque no mueve caja—, así que no hay de
+dónde saberlo sin volver a la venta.
+
+Con devoluciones grandes sobre ventas a crédito, `aCredito` puede quedar por
+encima de `ingresos`. Es un hueco conocido, no una propiedad del diseño.
+:::
+
 ## Preguntas abiertas
 
 Estas no las puede contestar el sistema ni quien lo construye. Van al contador:

@@ -224,7 +224,7 @@ linkea.
 | M6 | [Ventas](/dominio/ventas/) | RN-VEN-01 a 13 (inmutabilidad, anulación, precios, descuentos, factura) |
 | M7 | [Botellones y bases](/dominio/botellones-y-bases/) | RN-ENV-01+ y RN-BAS-01+ (entrega híbrida, daño con tarifa, id_sticker) |
 | M9 | [Proveedores](/dominio/proveedores/) | RN-PRO-01 a 07 (la compra le pone nombre al inventario que ya entra, crédito modelado sin ejercerse, aviso de vencidas) |
-| M11 | [Contador](/dominio/contador/) | RN-CON-01 a 10 (lee y no escribe, reportes reproducibles, el extracto cuadra o lo dice, cartera por edad, resumen mensual por meses enteros, columnas a elección salvo el monto; RN-CON-09 —el hueco de los gastos— derogada por RN-CON-10: los gastos viven en el libro de M17) |
+| M11 | [Contador](/dominio/contador/) | RN-CON-01 a 11 (lee y no escribe, reportes reproducibles, todo total viene con su descomposición, cartera por edad, resumen mensual por meses enteros, columnas a elección salvo el monto; RN-CON-09 —el hueco de los gastos— derogada por RN-CON-10: los gastos viven en el libro de M17; RN-CON-11: la devolución resta de lo facturado) |
 | M17 | [Gastos y tesorería](/dominio/gastos/) | RN-GAS-01 a 20 (un solo libro, saldo derivado y nunca negativo, anular en vez de editar, tipo de gasto como hecho, traslados de dos patas, permisos por rol, conteo de caja aprobado por el admin, comprobantes inmutables, factura repetida avisa) |
 | M0 | [Roles y permisos](/dominio/roles-y-permisos/) | RN-ACC-01 a 05 (multi-rol, UI oculta, alcance, auditoría, desactivación) |
 
