@@ -622,6 +622,22 @@ entra al extracto el día que se factura y al libro el día que se cobra. Ningun
 es el otro, y eso no es un defecto a corregir: son las dos preguntas que hay que
 poder contestar por separado.
 
+:::caution[Y el recaudo ya no se puede cargar a mano]
+`recaudo_de_ventas` quedó de cuando el recaudo era un acto posterior
+([RN-GAS-10](#rn-gas-10--el-recaudo-de-ventas-se-registra-aparte-cuando-la-plata-entra-a-la-caja)),
+y la puerta siguió abierta tres días después de cerrarse la regla: `POST
+/gastos/ingresos` lo aceptaba y la pantalla de ingresos lo ofrecía. Por ahí la
+misma plata se contaba **dos veces** — en el saldo de la cuenta y en «de ventas
+del día» del cierre de caja, que filtra justamente por ese tipo.
+
+Desde el 18-dic-2026 el servicio lo rechaza con `RECAUDO_NO_SE_CARGA_A_MANO`
+(422) y el formulario no lo ofrece. **El tipo no desaparece**: lo escribe el
+camino automático, y los movimientos cargados a mano mientras RN-GAS-10 mandaba
+lo siguen usando y se tienen que poder leer en el libro con su nombre. En la
+base de desarrollo son 74 movimientos por $178.996.800, todos anteriores al
+15-dic.
+:::
+
 :::note[Las ventas anteriores al 15-dic-2026 no tienen movimiento]
 Son 1.025, y se quedan sin recaudo a propósito. De una venta vieja no se sabe a
 qué cuenta entró la plata; inventarlo sería escribir un hecho falso en el libro,
