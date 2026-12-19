@@ -320,6 +320,20 @@ interno como parte del costo de venta.
 - Una venta puede tener **múltiples devoluciones parciales** sobre sus unidades,
   hasta que todas vuelvan o se decida no más.
 
+**Desde dónde se registra** (19-dic-2026). En **Ventas**, el botón «Realizar
+devolución» de cada fila — al lado de «Corregir» y «Anular», las otras dos
+salidas de una venta. Aparece solo en una venta `confirmada` de producto: un
+recargo por daño a una base no tiene líneas que puedan volver.
+
+El formulario pide cinco cosas: qué línea volvió, cuántas unidades, en qué
+estado, por qué, y —si la venta se cobró en el acto— de qué cuenta sale la
+plata ([RN-GAS-22](/dominio/gastos/#rn-gas-22--la-devolución-de-una-venta-ya-cobrada-devuelve-la-plata)).
+
+El desplegable ofrece solo las líneas de las que **queda algo por devolver**, y
+dice cuánto: «quedan 3 de 4». La cantidad se topea en ese número. Es la misma
+cuenta que hace el servidor antes de aceptar; está también en la pantalla para
+que un rechazo por devolver de más no llegue nunca al mostrador.
+
 ---
 
 ### RN-VEN-11 — Factura electrónica: capturar intención desde MVP, integración con Factus post-MVP
