@@ -701,6 +701,18 @@ una venta de contado porque no hay deuda que bajar. Es la misma distinción que
 [RN-CON-11](/dominio/contador/#rn-con-11--la-devolución-resta-de-lo-facturado-y-el-total-lo-dice)
 hace del lado del extracto.
 
+**Dónde se elige la cuenta** (19-dic-2026). En el modal «Realizar devolución»
+de la pantalla de Ventas — ver
+[RN-VEN-10](/dominio/ventas/#rn-ven-10--devoluciones-aceptadas-sin-cargo-al-cliente).
+El campo aparece **solo** si la venta se cobró en el acto; a crédito ni se
+dibuja, porque mandar una cuenta ahí sería plata que nunca entró.
+
+El reembolso **no se puede cargar a mano** desde «Registrar pago»:
+`devolucion_a_cliente` no está entre los tipos que ese formulario ofrece. Es la
+misma puerta cerrada que [RN-GAS-21](#rn-gas-21--la-venta-cobrada-en-el-acto-entra-al-libro-sola)
+le puso al recaudo — si se pudiera cargar aparte, la misma plata saldría dos
+veces.
+
 ---
 
 ## Lo que el tramo 2 todavía no trae
