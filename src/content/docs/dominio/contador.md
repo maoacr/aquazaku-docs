@@ -371,14 +371,15 @@ queda abierto en la pregunta 47.
 
 ## RN-CON-11 — La devolución resta de lo facturado, y el total lo dice
 
-**Estado:** ✅ Confirmada (18-dic-2026).
+**Estado:** ✅ Confirmada (18-dic-2026) · 🔧 Revisada (22-dic-2026).
 
 Una devolución **baja lo facturado**. No suma a lo causado.
 
 ```
-Se facturó  = ventas + recargos − devoluciones
-Se causó    = compras a proveedores
-Margen      = se facturó − se causó
+Se facturó   = ventas + recargos − devoluciones
+Se causó     = compras a proveedores
+Margen       = se facturó − se causó
+Falta cobrar = ventas a crédito − devoluciones de ventas a crédito
 ```
 
 **Por qué.** Lo que el cliente devolvió nunca fue una venta. Dejarlo sumado
@@ -412,14 +413,35 @@ devolución es una venta que no existió. Por eso cada movimiento declara su
 del signo, que fue exactamente el error que tenía.
 :::
 
-:::caution[Lo que esto no arregla: `aCredito` no baja]
-Devolver una venta a crédito **no** baja `devengado.aCredito`. La fila de la
-devolución no dice de qué medio de pago era la venta que la originó —su
-`medioDePago` es `null` a propósito, porque no mueve caja—, así que no hay de
-dónde saberlo sin volver a la venta.
+:::note[Qué cambió el 22-dic-2026: lo pactado a crédito también baja]
+Hasta el 22-dic-2026 devolver una venta a crédito **no** bajaba
+`devengado.aCredito`. Con devoluciones grandes sobre ventas a crédito, «falta
+cobrar de lo facturado» podía quedar **por encima** de lo facturado: una frase
+imposible, y la pantalla la mostraba con todas las letras.
 
-Con devoluciones grandes sobre ventas a crédito, `aCredito` puede quedar por
-encima de `ingresos`. Es un hueco conocido, no una propiedad del diseño.
+La razón era que la fila de la devolución no decía de qué medio de pago era la
+venta que la originó. Su propio `medioDePago` es `null` a propósito —una
+devolución acredita contra la deuda, no mueve caja— y de ahí se concluía que no
+había de dónde saberlo.
+
+Sí lo hay: la devolución **cuelga de su venta**. Ahora la fila trae
+`medioDePagoDeOrigen` —el medio de pago de esa venta— y `aCredito` baja por el
+mismo valor que baja `ingresos`. La devolución de una venta de contado no lo
+toca: eso nunca se pactó a crédito.
+
+Baja por lo que **valía** lo devuelto, no por `montoAcreditado`. Son dos
+preguntas: cuánto de lo facturado se había pactado a crédito —esto, devengo— y
+cuánto se le bajó al cliente de lo que debe, que es [la
+cartera](#rn-con-05--cartera-por-edad).
+:::
+
+:::caution[Y puede quedar negativo, como `ingresos`]
+En un período que contiene la devolución y **no** la venta que la originó, el
+renglón resta sin haber sumado nunca. Es la aritmética del rango —`ingresos`
+hace lo mismo desde el 18-dic— y no se acolchona con un piso en cero: un piso
+dejaría el renglón sin cuadrar contra las filas visibles, en silencio, que es
+justo lo que [RN-CON-03](#rn-con-03--todo-total-viene-con-su-descomposición)
+no permite.
 :::
 
 ## Preguntas abiertas
